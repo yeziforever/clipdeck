@@ -57,9 +57,9 @@ export function AssetCard({
           : "border-border-subtle hover:border-border-strong hover:bg-surface-hover"
       }`}
     >
-      {/* 1:1 Balanced Cinema Frame (gives 9:16 reels tall presence while keeping 16:9 & grid rows aligned) */}
+      {/* 4:3 Balanced Cinema Frame (~60% media / ~40% metadata & controls) */}
       <div
-        className="relative aspect-square w-full overflow-hidden border-b border-border-subtle bg-media"
+        className="relative aspect-[4/3] w-full overflow-hidden border-b border-border-subtle bg-media"
         onMouseEnter={() => {
           if (!spriteLoaded) setSpriteLoaded(true);
         }}
@@ -161,25 +161,30 @@ export function AssetCard({
         ) : null}
       </div>
 
-      {/* Clean Single-Row Footer (distinct from Frame.io stacked Status block) */}
-      <div className="flex flex-col gap-1.5 px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2">
+      {/* Balanced Card Footer: Full-Width Title + Metadata + Dedicated Status Row */}
+      <div className="flex flex-1 flex-col justify-between gap-2.5 px-3.5 py-3">
+        <div className="space-y-1">
           <Link
             href={reviewHref ?? `/review/${asset.id}`}
             title={asset.title}
-            className="min-w-0 flex-1 truncate text-[12px] font-medium text-text-primary transition-colors hover:text-accent"
+            className="block truncate text-[13px] font-semibold leading-snug text-text-primary transition-colors hover:text-accent"
           >
             {asset.title}
           </Link>
+          <p className="truncate text-[12px] text-text-secondary">
+            {asset.uploadedBy} · {asset.createdAtLabel}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
           <StatusPill
             status={asset.reviewStatus}
             onChange={(next) => onStatusChange(asset.id, next)}
           />
+          <span className="font-mono text-[11px] text-text-muted">
+            {aspectTag}
+          </span>
         </div>
-
-        <p className="truncate text-[11px] text-text-muted">
-          {asset.uploadedBy} · {asset.createdAtLabel}
-        </p>
       </div>
     </article>
   );

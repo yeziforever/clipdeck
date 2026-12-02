@@ -62,13 +62,13 @@ export function AssetGrid({
     return (
       <div className="p-4">
         <div className="mb-3 h-5 w-44 animate-pulse rounded bg-surface" />
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
               className="overflow-hidden rounded-lg border border-border-subtle bg-surface"
             >
-              <div className="aspect-square animate-pulse bg-surface-hover" />
+              <div className="aspect-[4/3] animate-pulse bg-surface-hover" />
               <div className="space-y-2 p-2.5">
                 <div className="h-3.5 w-3/4 animate-pulse rounded bg-surface-hover" />
                 <div className="h-3 w-1/2 animate-pulse rounded bg-surface-hover" />
@@ -134,7 +134,7 @@ export function AssetGrid({
       </div>
 
       {/* Responsive Dense Grid */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7">
         {assets.map((asset) => (
           <AssetCard
             key={asset.id}

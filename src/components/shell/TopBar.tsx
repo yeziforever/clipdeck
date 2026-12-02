@@ -54,17 +54,17 @@ export function TopBar({
   return (
     <header className="shrink-0 border-b border-border-subtle bg-sidebar">
       {/* Unified Studio Header */}
-      <div className="flex h-13 items-center justify-between gap-4 border-b border-border-subtle px-4">
+      <div className="flex h-14 items-center justify-between gap-4 border-b border-border-subtle px-4">
         {/* Left: Brand + Sidebar Toggle + Project */}
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href="/projects/mythos-feedback"
             className="flex items-center gap-2 rounded-md pr-1 text-text-primary transition-opacity hover:opacity-90"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-cta text-cta-ink">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-cta text-cta-ink">
               <Clapperboard className="h-4 w-4" />
             </span>
-            <span className="text-[13px] font-bold tracking-tight">
+            <span className="text-[14px] font-bold tracking-tight">
               {BRAND.name}
             </span>
           </Link>
@@ -76,14 +76,14 @@ export function TopBar({
             onClick={onToggleSidebar}
             aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
             aria-pressed={sidebarOpen}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
           >
             <PanelLeft className="h-4 w-4" />
           </button>
 
           <nav
             aria-label="Breadcrumb"
-            className="flex min-w-0 items-center gap-1.5 text-[13px]"
+            className="flex min-w-0 items-center gap-1.5 text-[14px]"
           >
             <span className="truncate font-medium text-text-primary">
               {projectName}
@@ -100,8 +100,8 @@ export function TopBar({
         </div>
 
         {/* Center: Command Search */}
-        <div className="relative hidden w-full max-w-sm md:block">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+        <div className="relative hidden w-full max-w-md md:block">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
           <input
             ref={searchInputRef}
             type="search"
@@ -109,27 +109,27 @@ export function TopBar({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search clips in deck..."
             aria-label="Search assets"
-            className="h-8 w-full rounded-md border border-border-subtle bg-canvas pl-8 pr-3 text-[12px] text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            className="h-9 w-full rounded-md border border-border-subtle bg-canvas pl-9 pr-3 text-[13px] text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
         </div>
 
         {/* Right: Actions + User */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenUploadModal}
-            className="flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 text-[12px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
+            className="flex h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 text-[13px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
           >
-            <Plus className="h-3.5 w-3.5 text-text-secondary" />
+            <Plus className="h-4 w-4 text-text-secondary" />
             <span className="hidden sm:inline">Upload</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenShareModal}
-            className="flex h-8 items-center gap-1.5 rounded-md bg-cta px-3 text-[12px] font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
+            className="flex h-9 items-center gap-1.5 rounded-md bg-cta px-3.5 text-[13px] font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
           >
-            <Share2 className="h-3.5 w-3.5" />
+            <Share2 className="h-4 w-4" />
             Share
           </button>
 
@@ -143,11 +143,11 @@ export function TopBar({
       </div>
 
       {/* Linear-style Status Filter & Sort Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-canvas px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-canvas px-4 py-2.5">
         <div
           role="tablist"
           aria-label="Filter clips by status"
-          className="flex flex-wrap items-center gap-1"
+          className="flex flex-wrap items-center gap-1.5"
         >
           {STATUS_TABS.map((tab) => {
             const active = statusFilter === tab.value;
@@ -158,7 +158,7 @@ export function TopBar({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onStatusFilterChange(tab.value)}
-                className={`rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
                   active
                     ? "bg-surface-hover text-text-primary ring-1 ring-border-strong"
                     : "text-text-secondary hover:bg-surface hover:text-text-primary"
@@ -170,7 +170,7 @@ export function TopBar({
           })}
         </div>
 
-        <label className="flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-[12px] text-text-secondary">
+        <label className="flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-3 py-1.5 text-[13px] text-text-secondary">
           <SlidersHorizontal className="h-3.5 w-3.5 text-text-muted" />
           <span>Sort</span>
           <select

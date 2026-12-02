@@ -112,23 +112,20 @@ export default function ProjectPage() {
     isLiveUuid ? [] : [{ id: MOCK_PROJECT.id, name: MOCK_PROJECT.name }]
   );
   const [project, setProject] = useState<MockProject>(MOCK_PROJECT);
-  const [assets, setAssets] = useState<MockAsset[]>(
-    isLiveUuid ? [] : MOCK_ASSETS
-  );
+  const [assets, setAssets] = useState<MockAsset[]>([]);
   const [deletedDemoAssets, setDeletedDemoAssets] = useState<MockAsset[]>([]);
-  const [isLoading, setIsLoading] = useState(isLiveUuid);
+  const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState(264);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
 
-  // Hydrate persisted demo soft-deletes & permanent deletes across reloads
+  // Hydrate demo assets after filtering persisted soft-deletes & permanent deletes (zero flash)
   useEffect(() => {
     if (isLiveUuid) return;
     const deletedSet = new Set(readIdList(DEMO_DELETED_KEY));
     const purgedSet = new Set(readIdList(DEMO_PURGED_KEY));
-    if (deletedSet.size === 0 && purgedSet.size === 0) return;
     setAssets(
       MOCK_ASSETS.filter(
         (a) => !deletedSet.has(a.id) && !purgedSet.has(a.id)
@@ -139,6 +136,7 @@ export default function ProjectPage() {
         (a) => deletedSet.has(a.id) && !purgedSet.has(a.id)
       )
     );
+    setIsLoading(false);
   }, [isLiveUuid]);
   const [showDeleted, setShowDeleted] = useState(false);
   const [showShareLinks, setShowShareLinks] = useState(false);

@@ -3,11 +3,16 @@
 import { useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
+  ArrowDownWideNarrow,
   CheckCircle2,
   Circle,
+  Copy,
   Download,
+  Globe,
+  ListFilter,
+  MoreHorizontal,
   PenTool,
-  Reply,
+  Search,
   Send,
   X,
 } from "lucide-react";
@@ -109,6 +114,9 @@ export function CommentSidebar({
   const [body, setBody] = useState("");
   const [replyTo, setReplyTo] = useState<MockComment | null>(null);
   const [filter, setFilter] = useState<"all" | "open" | "resolved">("all");
+  const [sortOrder, setSortOrder] = useState<"timecode" | "newest">("timecode");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
   const rootComments = comments
@@ -118,7 +126,19 @@ export function CommentSidebar({
       if (filter === "resolved") return c.isResolved;
       return true;
     })
-    .sort((a, b) => (a.timecodeMs ?? 0) - (b.timecodeMs ?? 0));
+    .filter((c) => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        c.body.toLowerCase().includes(q) ||
+        c.authorName.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) =>
+      sortOrder === "timecode"
+        ? (a.timecodeMs ?? 0) - (b.timecodeMs ?? 0)
+        : b.id.localeCompare(a.id)
+    );
 
   const repliesByParent = new Map<string, MockComment[]>();
   for (const c of comments) {
@@ -170,13 +190,20 @@ export function CommentSidebar({
     setReplyTo(null);
   };
 
+  const filterLabel =
+    filter === "all"
+      ? "All comments"
+      : filter === "open"
+        ? "Open comments"
+        : "Resolved";
+
   return (
     <aside
       aria-label="Comments and annotations"
       className="flex h-[440px] w-full shrink-0 flex-col border-t border-border-subtle bg-sidebar lg:h-full lg:w-[384px] lg:border-l lg:border-t-0"
     >
       {/* Top Segmented Tabs: Comments | Fields */}
-      <div className="shrink-0 border-b border-border-subtle px-3.5 pb-2.5 pt-3">
+      <div className="shrink-0 px-3.5 pb-2 pt-3">
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-canvas p-1">
           <button
             type="button"
@@ -252,80 +279,187 @@ export function CommentSidebar({
         </div>
       ) : (
         <>
-          {/* Sub-header: Filter + Export */}
-          <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2.5">
-            <div className="flex items-center gap-1 text-[13px]">
-              {(["all", "open", "resolved"] as const).map((tab) => (
+          {/* Frame-Style Sub-header: "All comments" + Filter / Sort / Search / More */}
+          <div className="shrink-0 px-4 py-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] font-semibold text-text-primary">
+                {filterLabel}
+              </span>
+
+              <div className="flex items-center gap-1">
+                {/* Filter Dropdown */}
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Filter comments"
+                      title="Filter comments"
+                      className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                        filter !== "all"
+                          ? "bg-accent-soft text-accent"
+                          : "text-text-secondary hover:bg-surface hover:text-text-primary"
+                      }`}
+                    >
+                      <ListFilter className="h-4 w-4" />
+                    </button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                      align="end"
+                      sideOffset={4}
+                      className="animate-menu-in z-50 min-w-[144px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                    >
+                      {(
+                        [
+                          { id: "all", label: "All comments" },
+                          { id: "open", label: "Open" },
+                          { id: "resolved", label: "Resolved" },
+                        ] as const
+                      ).map((opt) => (
+                        <DropdownMenu.Item
+                          key={opt.id}
+                          onSelect={() => setFilter(opt.id)}
+                          className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-xs outline-none hover:bg-surface-hover ${
+                            filter === opt.id
+                              ? "font-semibold text-accent"
+                              : "text-text-primary"
+                          }`}
+                        >
+                          {opt.label}
+                        </DropdownMenu.Item>
+                      ))}
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+
+                {/* Sort Toggle */}
                 <button
-                  key={tab}
                   type="button"
-                  onClick={() => setFilter(tab)}
-                  className={`rounded-md px-2.5 py-1 capitalize transition-colors ${
-                    filter === tab
-                      ? "bg-surface font-medium text-text-primary"
-                      : "text-text-muted hover:text-text-primary"
+                  onClick={() =>
+                    setSortOrder((prev) =>
+                      prev === "timecode" ? "newest" : "timecode"
+                    )
+                  }
+                  aria-label="Toggle comment sort order"
+                  title={`Sort by ${sortOrder === "timecode" ? "Newest" : "Timecode"}`}
+                  className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                    sortOrder === "newest"
+                      ? "bg-accent-soft text-accent"
+                      : "text-text-secondary hover:bg-surface hover:text-text-primary"
                   }`}
                 >
-                  {tab === "all" ? "All comments" : tab}
+                  <ArrowDownWideNarrow className="h-4 w-4" />
                 </button>
-              ))}
-            </div>
 
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
+                {/* Inline Search Toggle */}
                 <button
                   type="button"
-                  aria-label="Export comments"
-                  title="Export markers (CSV / DaVinci Resolve / Premiere EDL)"
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+                  onClick={() => {
+                    setSearchOpen((prev) => {
+                      if (prev) setSearchQuery("");
+                      return !prev;
+                    });
+                  }}
+                  aria-label="Search comments"
+                  title="Search comments"
+                  className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                    searchOpen
+                      ? "bg-accent-soft text-accent"
+                      : "text-text-secondary hover:bg-surface hover:text-text-primary"
+                  }`}
                 >
-                  <Download className="h-4 w-4" />
+                  <Search className="h-4 w-4" />
                 </button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content
-                  align="end"
-                  sideOffset={4}
-                  className="animate-menu-in z-50 min-w-[196px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
-                >
-                  <DropdownMenu.Item
-                    onSelect={() => {
-                      const csv = exportCommentsToCsv(comments, fps, dropFrame);
-                      downloadTextFile(
-                        `${assetTitle.replace(/\.[^.]+$/, "")}-comments.csv`,
-                        csv,
-                        "text/csv;charset=utf-8"
-                      );
-                    }}
-                    className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+
+                {/* Overflow Export Menu */}
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Export comments"
+                      title="More comment actions & export"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                      align="end"
+                      sideOffset={4}
+                      className="animate-menu-in z-50 min-w-[204px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                    >
+                      <DropdownMenu.Item
+                        onSelect={() => {
+                          const csv = exportCommentsToCsv(
+                            comments,
+                            fps,
+                            dropFrame
+                          );
+                          downloadTextFile(
+                            `${assetTitle.replace(/\.[^.]+$/, "")}-comments.csv`,
+                            csv,
+                            "text/csv;charset=utf-8"
+                          );
+                        }}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                      >
+                        <Download className="h-3.5 w-3.5 text-text-secondary" />
+                        Export CSV (Premiere / Sheet)
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        onSelect={() => {
+                          const edl = exportCommentsToEdl(
+                            comments,
+                            assetTitle,
+                            fps,
+                            dropFrame
+                          );
+                          downloadTextFile(
+                            `${assetTitle.replace(/\.[^.]+$/, "")}-markers.edl`,
+                            edl,
+                            "text/plain;charset=utf-8"
+                          );
+                        }}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                      >
+                        <Download className="h-3.5 w-3.5 text-text-secondary" />
+                        Export EDL (DaVinci Resolve)
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+              </div>
+            </div>
+
+            {searchOpen ? (
+              <div className="animate-menu-in mt-2 flex items-center gap-2 rounded-lg border border-border-subtle bg-surface px-2.5 py-1.5">
+                <Search className="h-3.5 w-3.5 text-text-muted" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search comments..."
+                  aria-label="Filter comments by keyword"
+                  className="w-full bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear comment search"
+                    className="text-text-muted hover:text-text-primary"
                   >
-                    Export CSV (Premiere / Sheet)
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    onSelect={() => {
-                      const edl = exportCommentsToEdl(
-                        comments,
-                        assetTitle,
-                        fps,
-                        dropFrame
-                      );
-                      downloadTextFile(
-                        `${assetTitle.replace(/\.[^.]+$/, "")}-markers.edl`,
-                        edl,
-                        "text/plain;charset=utf-8"
-                      );
-                    }}
-                    className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
-                  >
-                    Export EDL (DaVinci Resolve)
-                  </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
-          {/* Comment Thread List */}
-          <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
+          {/* Comment Thread List (Exact Frame.io Card Flow) */}
+          <div className="flex-1 space-y-2.5 overflow-y-auto px-3.5 pb-3 pt-1">
             {rootComments.length === 0 ? (
               <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-4 text-center">
                 <p className="text-sm font-medium text-text-secondary">
@@ -349,110 +483,125 @@ export function CommentSidebar({
                         isVfr,
                         mode: displayMode,
                       })
-                    : "General";
+                    : null;
 
                 return (
                   <div
                     key={comment.id}
-                    className={`rounded-xl border p-3.5 transition-colors ${
+                    onClick={() => onSelectComment(comment)}
+                    className={`group/card cursor-pointer rounded-xl border p-3.5 transition-all duration-150 ${
                       isActive
-                        ? "border-accent/80 bg-surface-hover"
-                        : "border-border-subtle bg-surface/80 hover:border-border-strong hover:bg-surface"
+                        ? "border-border-strong bg-surface-hover shadow-sm"
+                        : "border-transparent bg-surface/65 hover:border-border-subtle hover:bg-surface"
                     } ${comment.isResolved ? "opacity-60" : ""}`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onSelectComment(comment)}
-                        className="flex min-w-0 items-center gap-2.5 text-left"
-                      >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cta/20 text-[11px] font-bold text-accent">
+                    {/* Header: Avatar + Author + Time | #N + Globe */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cta text-[11px] font-bold text-cta-ink">
                           {comment.authorInitials}
                         </span>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <p className="truncate text-[13.5px] font-semibold text-text-primary">
-                              {comment.authorName}
-                            </p>
-                            {comment.isGuest ? (
-                              <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] text-text-muted">
-                                Guest
-                              </span>
-                            ) : null}
-                            <span className="text-xs text-text-muted">
-                              {comment.createdAt}
-                            </span>
-                          </div>
+                        <div className="flex min-w-0 items-baseline gap-1.5">
+                          <span className="truncate text-[13.5px] font-semibold text-text-primary">
+                            {comment.authorName}
+                          </span>
+                          <span className="shrink-0 text-xs text-text-muted">
+                            {comment.createdAt}
+                          </span>
                         </div>
-                      </button>
+                      </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-xs tabular-nums text-text-muted">
-                          #{idx + 1}
-                        </span>
-                        {!guestMode ? (
-                          <button
-                            type="button"
-                            onClick={() => onToggleResolve(comment.id)}
-                            title={
-                              comment.isResolved
-                                ? "Reopen comment"
-                                : "Resolve comment"
-                            }
-                            aria-label={
-                              comment.isResolved
-                                ? "Reopen comment"
-                                : "Resolve comment"
-                            }
-                            className="rounded p-0.5 text-text-muted transition-colors hover:text-text-primary"
-                          >
-                            {comment.isResolved ? (
-                              <CheckCircle2 className="h-4 w-4 text-accent" />
-                            ) : (
-                              <Circle className="h-4 w-4" />
-                            )}
-                          </button>
-                        ) : null}
+                      <div className="flex shrink-0 items-center gap-1.5 text-text-muted">
+                        <span className="text-xs tabular-nums">#{idx + 1}</span>
+                        <Globe className="h-3.5 w-3.5 opacity-80" />
                       </div>
                     </div>
 
-                    {/* Timecode Pill + Body */}
-                    <div className="mt-2.5 pl-9">
-                      <div className="mb-1.5 flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onSelectComment(comment)}
-                          className="rounded bg-accent-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-accent transition-opacity hover:opacity-85"
-                        >
-                          {tcLabel}
-                        </button>
+                    {/* Inline Timecode Pill + Flowing Comment Body */}
+                    <div className="mt-2 pl-9">
+                      <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-text-primary">
+                        {tcLabel ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectComment(comment);
+                            }}
+                            className="mr-1.5 inline-block rounded bg-accent-soft px-1.5 py-0.5 align-baseline text-xs font-semibold tabular-nums text-accent transition-opacity hover:opacity-85"
+                          >
+                            {tcLabel}
+                          </button>
+                        ) : null}
                         {comment.annotationJson ? (
                           <span
                             title="Includes frame annotation"
-                            className="inline-flex items-center gap-1 text-xs text-text-muted"
+                            className="mr-1.5 inline-flex items-center gap-0.5 align-baseline text-xs text-accent"
                           >
                             <PenTool className="h-3 w-3" />
                             {comment.annotationJson.shapes.length}
                           </span>
                         ) : null}
-                      </div>
-
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-text-primary">
                         {comment.body}
                       </p>
 
-                      <div className="mt-2.5 flex items-center gap-3">
+                      {/* Footer: Reply on left | Hover action icons on right */}
+                      <div className="mt-2.5 flex items-center justify-between">
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setReplyTo(comment);
                             onClearDraftShapes();
                           }}
-                          className="inline-flex items-center gap-1 text-xs font-medium text-text-muted transition-colors hover:text-text-primary"
+                          className="text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
                         >
-                          <Reply className="h-3.5 w-3.5" />
                           Reply
                         </button>
+
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className={`flex items-center gap-1 transition-opacity duration-150 ${
+                            isActive || comment.isResolved
+                              ? "opacity-100"
+                              : "opacity-0 group-hover/card:opacity-100"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void navigator.clipboard?.writeText(comment.body)
+                            }
+                            title="Copy comment"
+                            aria-label="Copy comment text"
+                            className="flex h-6 w-6 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-canvas hover:text-text-primary"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </button>
+
+                          {!guestMode ? (
+                            <button
+                              type="button"
+                              onClick={() => onToggleResolve(comment.id)}
+                              title={
+                                comment.isResolved
+                                  ? "Reopen comment"
+                                  : "Resolve comment"
+                              }
+                              aria-label={
+                                comment.isResolved
+                                  ? "Reopen comment"
+                                  : "Resolve comment"
+                              }
+                              className="flex h-6 w-6 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-canvas hover:text-text-primary"
+                            >
+                              {comment.isResolved ? (
+                                <CheckCircle2 className="h-4 w-4 text-accent" />
+                              ) : (
+                                <Circle className="h-4 w-4" />
+                              )}
+                            </button>
+                          ) : null}
+                        </div>
                       </div>
 
                       {/* Threaded Replies */}
@@ -482,7 +631,7 @@ export function CommentSidebar({
             )}
           </div>
 
-          {/* Sleek Elevated Composer Card */}
+          {/* Spacious Elevated Composer Card */}
           <form
             onSubmit={handleSubmit}
             className="shrink-0 border-t border-border-subtle bg-sidebar p-3.5"
@@ -568,9 +717,7 @@ export function CommentSidebar({
                     </button>
                   ) : null}
                   <span className="text-xs text-text-muted">
-                    {guestMode
-                      ? guestName ?? "Guest"
-                      : "Ctrl+Enter to send"}
+                    {guestMode ? guestName ?? "Guest" : "Ctrl+Enter to send"}
                   </span>
                 </div>
 

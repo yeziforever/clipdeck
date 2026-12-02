@@ -29,13 +29,17 @@ export function ProjectSidebar({
   onSelectShareLinks,
   onOpenShareModal,
 }: ProjectSidebarProps) {
-  if (!open) return null;
-
   return (
     <aside
       aria-label="Project drawer"
-      className="hidden h-full w-[244px] shrink-0 flex-col border-r border-border-subtle bg-sidebar lg:flex"
+      aria-hidden={!open}
+      className={`hidden h-full shrink-0 flex-col overflow-hidden bg-sidebar transition-[width,opacity,transform] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] lg:flex ${
+        open
+          ? "w-[244px] translate-x-0 border-r border-border-subtle opacity-100"
+          : "pointer-events-none w-0 -translate-x-3 border-r-0 opacity-0"
+      }`}
     >
+      <div className="flex h-full w-[244px] flex-col">
       <nav className="flex-1 overflow-y-auto px-3 py-4">
         <p className="mb-2.5 px-2.5 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
           Deck
@@ -148,6 +152,7 @@ export function ProjectSidebar({
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
           <div className="h-full w-[8.4%] rounded-full bg-accent" />
         </div>
+      </div>
       </div>
     </aside>
   );

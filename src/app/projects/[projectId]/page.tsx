@@ -28,6 +28,10 @@ import {
   type ShareLinkSummary,
 } from "@/components/share/ShareLinksPanel";
 import { ShareModal } from "@/components/share/ShareModal";
+import {
+  GlobalIconRail,
+  type ActivityNotification,
+} from "@/components/shell/GlobalIconRail";
 import { ProjectSidebar } from "@/components/shell/ProjectSidebar";
 import {
   TopBar,
@@ -121,6 +125,7 @@ export default function ProjectPage() {
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [shareOpen, setShareOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(
     null
@@ -788,8 +793,58 @@ export default function ProjectPage() {
     }));
   };
 
+  const notifications: ActivityNotification[] = useMemo(() => {
+    const items: ActivityNotification[] = [];
+    for (const asset of assets.slice(0, 5)) {
+      const href =
+        isLiveUuid && workspaceId
+          ? `/review/${asset.id}?workspaceId=${encodeURIComponent(workspaceId)}`
+          : `/review/${asset.id}`;
+      if (asset.commentCount > 0) {
+        items.push({
+          id: `notif-cmt-${asset.id}`,
+          actor: asset.uploadedBy,
+          action: "has",
+          highlight: `${asset.commentCount} ${asset.commentCount === 1 ? "comment" : "comments"}`,
+          clipTitle: asset.title,
+          timeLabel: asset.createdAtLabel,
+          href,
+        });
+      } else {
+        items.push({
+          id: `notif-up-${asset.id}`,
+          actor: asset.uploadedBy,
+          action: "uploaded clip",
+          clipTitle: asset.title,
+          timeLabel: asset.createdAtLabel,
+          href,
+        });
+      }
+    }
+    return items.slice(0, 4);
+  }, [assets, isLiveUuid, workspaceId]);
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-canvas">
+    <div className="flex h-screen overflow-hidden bg-canvas">
+      <GlobalIconRail
+        notifications={notifications}
+        onGoHome={() => {
+          setShowDeleted(false);
+          setShowShareLinks(false);
+          setSelectedFolderId(null);
+          setStatusFilter("all");
+          setSearchQuery("");
+        }}
+        onFocusSearch={() => searchInputRef.current?.focus()}
+        onUploadClip={() => {
+          setVersionTargetAsset(null);
+          fileInputRef.current?.click();
+        }}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onSignOut={() => void handleSignOut()}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <TopBar
         projectName={project.name}
         projects={projectsList}
@@ -807,6 +862,9 @@ export default function ProjectPage() {
         sortBy={sortBy}
         appearance={appearance}
         visibleFields={visibleFields}
+        notifications={notifications}
+        shortcutsOpen={shortcutsOpen}
+        onShortcutsOpenChange={setShortcutsOpen}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         onAppearanceChange={setAppearance}
         onVisibleFieldsChange={setVisibleFields}
@@ -1044,6 +1102,7 @@ export default function ProjectPage() {
           ]);
         }}
       />
+      </div>
     </div>
   );
 }

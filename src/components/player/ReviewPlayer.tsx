@@ -941,8 +941,15 @@ export function ReviewPlayer({
           </div>
         </section>
 
-        {/* Right: Comments & Fields Sidebar */}
-        {sidebarOpen ? (
+        {/* Right: Smoothly Docking Comments & Fields Sidebar */}
+        <div
+          aria-hidden={!sidebarOpen}
+          className={`shrink-0 overflow-hidden transition-[width,opacity,transform] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            sidebarOpen
+              ? "w-full opacity-100 lg:h-full lg:w-[384px] lg:translate-x-0"
+              : "pointer-events-none h-0 w-full opacity-0 lg:h-full lg:w-0 lg:translate-x-3"
+          }`}
+        >
           <CommentSidebar
             assetTitle={asset.title}
             fieldMeta={{
@@ -973,7 +980,7 @@ export function ReviewPlayer({
             onToggleAnnotate={handleToggleAnnotate}
             onClearDraftShapes={() => setDraftShapes([])}
           />
-        ) : null}
+        </div>
       </div>
     </div>
   );

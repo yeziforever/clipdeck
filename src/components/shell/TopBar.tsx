@@ -8,6 +8,7 @@ import {
   Bell,
   Check,
   ChevronDown,
+  ChevronRight,
   Clapperboard,
   FolderPlus,
   HelpCircle,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import type { ReviewStatus } from "@/lib/mock/data";
+import type { ActivityNotification } from "./GlobalIconRail";
 
 export interface ProjectSummaryOption {
   id: string;
@@ -52,6 +54,9 @@ interface TopBarProps {
   sortBy: "newest" | "title" | "comments";
   appearance?: GridAppearance;
   visibleFields?: VisibleCardFields;
+  notifications?: ActivityNotification[];
+  shortcutsOpen?: boolean;
+  onShortcutsOpenChange?: (open: boolean) => void;
   onToggleSidebar: () => void;
   onSelectProject?: (projectId: string) => void;
   onCreateProject?: () => void;
@@ -85,6 +90,9 @@ export function TopBar({
   sortBy,
   appearance = { layout: "grid", size: "md" },
   visibleFields = { status: true, meta: true, aspect: true },
+  notifications = [],
+  shortcutsOpen: controlledShortcutsOpen,
+  onShortcutsOpenChange,
   onToggleSidebar,
   onSelectProject,
   onCreateProject,
@@ -98,7 +106,9 @@ export function TopBar({
   onOpenShareModal,
   searchInputRef,
 }: TopBarProps) {
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [localShortcutsOpen, setLocalShortcutsOpen] = useState(false);
+  const shortcutsOpen = controlledShortcutsOpen ?? localShortcutsOpen;
+  const setShortcutsOpen = onShortcutsOpenChange ?? setLocalShortcutsOpen;
   const visibleFieldCount = [
     visibleFields.status,
     visibleFields.meta,
@@ -250,31 +260,47 @@ export function TopBar({
               <DropdownMenu.Content
                 align="end"
                 sideOffset={6}
-                className="animate-menu-in z-50 w-[280px] rounded-xl border border-border-strong bg-surface p-3 shadow-2xl"
+                className="animate-menu-in z-50 w-[300px] rounded-xl border border-border-strong bg-surface p-2.5 shadow-2xl"
               >
-                <p className="mb-2 text-xs font-semibold text-text-primary">
-                  Recent Activity
-                </p>
-                <div className="space-y-2 text-xs">
-                  <div className="rounded-lg bg-sidebar p-2">
-                    <p className="text-text-primary">
-                      <strong>Client Reviewer</strong> commented at{" "}
-                      <span className="font-mono text-accent">00:00:00:15</span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-text-muted">
-                      Ben &amp; Finn v2 · 2h ago
-                    </p>
-                  </div>
-                  <div className="rounded-lg bg-sidebar p-2">
-                    <p className="text-text-primary">
-                      <strong>Aagaman Mythos</strong> marked clip{" "}
-                      <span className="text-text-secondary">Approved</span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-text-muted">
-                      Harold &amp; Margaret · Yesterday
-                    </p>
-                  </div>
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <p className="text-xs font-semibold text-text-primary">
+                    Recent Activity
+                  </p>
+                  <span className="text-[11px] tabular-nums text-text-muted">
+                    {notifications.length}
+                  </span>
                 </div>
+                {notifications.length === 0 ? (
+                  <p className="rounded-lg bg-sidebar px-3 py-4 text-center text-xs text-text-muted">
+                    No recent activity yet.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 text-xs">
+                    {notifications.map((item) => (
+                      <DropdownMenu.Item key={item.id} asChild>
+                        <Link
+                          href={item.href}
+                          className="group flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-sidebar p-2.5 outline-none transition-colors hover:bg-surface-hover focus:bg-surface-hover"
+                        >
+                          <div className="min-w-0">
+                            <p className="leading-snug text-text-primary">
+                              <strong>{item.actor}</strong> {item.action}{" "}
+                              {item.highlight ? (
+                                <span className="font-semibold tabular-nums text-accent">
+                                  {item.highlight}
+                                </span>
+                              ) : null}
+                            </p>
+                            <p className="mt-0.5 truncate text-[11px] text-text-muted">
+                              {item.clipTitle} · {item.timeLabel}
+                            </p>
+                          </div>
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary" />
+                        </Link>
+                      </DropdownMenu.Item>
+                    ))}
+                  </div>
+                )}
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
@@ -304,7 +330,7 @@ export function TopBar({
               <DropdownMenu.Content
                 align="end"
                 sideOffset={6}
-                className="z-50 min-w-[160px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                className="animate-menu-in z-50 min-w-[160px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
               >
                 <DropdownMenu.Item asChild>
                   <Link

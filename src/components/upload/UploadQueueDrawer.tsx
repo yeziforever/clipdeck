@@ -32,7 +32,7 @@ export function UploadQueueDrawer({
   return (
     <aside
       aria-label="Upload queue"
-      className="fixed bottom-4 right-4 z-50 w-[340px] max-w-[92vw] overflow-hidden rounded-xl border border-border-strong bg-sidebar shadow-2xl"
+      className="animate-drawer-in fixed bottom-4 right-4 z-50 w-[340px] max-w-[92vw] overflow-hidden rounded-xl border border-border-strong bg-sidebar shadow-2xl"
     >
       <div className="flex items-center justify-between border-b border-border-subtle px-3.5 py-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">

@@ -100,10 +100,10 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-4">
+    <main className="auth-ambient-bg flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm rounded-xl border border-border-strong bg-sidebar p-6 shadow-2xl">
         <div className="mb-5 flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cta text-cta-ink">
+          <div className="brand-gradient-tile flex h-9 w-9 items-center justify-center rounded-lg text-cta-ink">
             <Clapperboard className="h-4 w-4" />
           </div>
           <div>

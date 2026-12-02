@@ -40,7 +40,20 @@ export function ProjectSidebar({
       }`}
     >
       <div className="flex h-full w-[244px] flex-col">
-      <nav className="flex-1 overflow-y-auto px-3 py-4">
+      {/* Project Header Tile with Subtle Cobalt-Sky Gradient */}
+      <div className="flex items-center gap-2.5 border-b border-border-subtle px-3.5 py-3.5">
+        <div className="brand-gradient-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-cta-ink">
+          {project.name.slice(0, 2).toUpperCase()}
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-[13px] font-semibold text-text-primary">
+            {project.name}
+          </p>
+          <p className="text-[11px] text-text-muted">Studio Workspace</p>
+        </div>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-3.5">
         <p className="mb-2.5 px-2.5 text-[11px] font-semibold uppercase tracking-widest text-text-muted">
           Deck
         </p>
@@ -150,7 +163,7 @@ export function ProjectSidebar({
           <span className="font-medium tabular-nums text-text-primary">0.84 / 10 GB</span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
-          <div className="h-full w-[8.4%] rounded-full bg-accent" />
+          <div className="progress-gradient h-full w-[8.4%] rounded-full" />
         </div>
       </div>
       </div>

@@ -192,7 +192,7 @@ export function TimelineScrubber({
         {/* Flush Thin Progress Track */}
         <div className="h-[3px] w-full overflow-hidden rounded-full bg-border-strong/60 transition-[height] duration-150 group-hover:h-1.5">
           <div
-            className="h-full bg-accent transition-[width] duration-75"
+            className="progress-gradient h-full transition-[width] duration-75"
             style={{ width: `${progressPct}%` }}
           />
         </div>

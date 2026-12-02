@@ -47,8 +47,13 @@ export function GlobalIconRail({
   return (
     <aside
       aria-label="Global navigation rail"
-      className="hidden h-full w-12 shrink-0 flex-col items-center justify-between border-r border-border-subtle bg-media py-3 sm:flex"
+      className="relative hidden h-full w-12 shrink-0 flex-col items-center justify-between border-r border-border-subtle bg-media py-3 sm:flex"
     >
+      {/* Subtle Bottom Ambient Glow (Frame.io-style restraint) */}
+      <div
+        aria-hidden="true"
+        className="rail-ambient-glow pointer-events-none absolute inset-x-0 bottom-0 h-44"
+      />
       {/* Top Icons: Home, Search, Notifications, Upload */}
       <div className="flex flex-col items-center gap-2">
         <button
@@ -161,7 +166,7 @@ export function GlobalIconRail({
             {isUploading ? (
               <span className="mt-1 h-[2px] w-5 overflow-hidden rounded-full bg-border-strong">
                 <span
-                  className="block h-full bg-accent transition-[width] duration-200"
+                  className="progress-gradient block h-full transition-[width] duration-200"
                   style={{
                     width: `${Math.min(100, Math.max(4, activeUploadPct))}%`,
                   }}
@@ -192,8 +197,8 @@ export function GlobalIconRail({
         </div>
       </div>
 
-      {/* Bottom Icons: Help/Shortcuts + Account Badge */}
-      <div className="flex flex-col items-center gap-2.5">
+      {/* Bottom Icons: Help/Shortcuts + Gradient Account Badge */}
+      <div className="relative z-10 flex flex-col items-center gap-2.5">
         <button
           type="button"
           onClick={onOpenShortcuts}
@@ -210,7 +215,7 @@ export function GlobalIconRail({
               type="button"
               aria-label="Rail account menu"
               title="Account"
-              className="flex h-8 w-8 items-center justify-center rounded-lg bg-cta text-xs font-bold text-cta-ink shadow-sm transition-transform hover:scale-105"
+              className="brand-gradient-tile flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold text-cta-ink transition-transform hover:scale-105"
             >
               AM
             </button>

@@ -19,6 +19,10 @@ import {
   NewFolderDialog,
   type ContextMenuPosition,
 } from "@/components/grid/CanvasContextMenu";
+import {
+  ShareLinksPanel,
+  type ShareLinkSummary,
+} from "@/components/share/ShareLinksPanel";
 import { ShareModal } from "@/components/share/ShareModal";
 import { ProjectSidebar } from "@/components/shell/ProjectSidebar";
 import { TopBar, type ProjectSummaryOption } from "@/components/shell/TopBar";
@@ -81,6 +85,25 @@ export default function ProjectPage() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [showDeleted, setShowDeleted] = useState(false);
+  const [showShareLinks, setShowShareLinks] = useState(false);
+  const [shareLinksList, setShareLinksList] = useState<ShareLinkSummary[]>(
+    isLiveUuid
+      ? []
+      : [
+          {
+            id: "demo-link-1",
+            label: "Client Review Demo",
+            scopeType: "project",
+            hasPassword: true,
+            allowComments: true,
+            allowDownloads: false,
+            expiresAt: null,
+            revokedAt: null,
+            createdAt: "Dec 2",
+            shareUrl: "/s/demo-mythos-review",
+          },
+        ]
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<ReviewStatus | "all">("all");
   const [sortBy, setSortBy] = useState<"newest" | "title" | "comments">(
@@ -222,9 +245,53 @@ export default function ProjectPage() {
     }
   }, [isLiveUuid, projectId, showDeleted, workspaceId, workspaceIdFromUrl]);
 
+  const loadShareLinks = useCallback(async () => {
+    if (!isLiveUuid || !workspaceId) return;
+    const res = await fetch(
+      `/api/projects/${projectId}/share-links?workspaceId=${encodeURIComponent(workspaceId)}`
+    );
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      shareLinks: Array<{
+        id: string;
+        scopeType: "project" | "folder" | "assets";
+        hasPassword: boolean;
+        allowComments: boolean;
+        allowDownloads: boolean;
+        expiresAt: string | null;
+        revokedAt: string | null;
+        createdAt: string;
+      }>;
+    };
+    setShareLinksList(
+      data.shareLinks.map((l, idx) => ({
+        ...l,
+        label: `Review Link #${data.shareLinks.length - idx}`,
+      }))
+    );
+  }, [isLiveUuid, projectId, workspaceId]);
+
   useEffect(() => {
     void loadLiveProject();
   }, [loadLiveProject]);
+
+  useEffect(() => {
+    if (showShareLinks) void loadShareLinks();
+  }, [showShareLinks, loadShareLinks]);
+
+  const handleRevokeShareLink = async (linkId: string) => {
+    setShareLinksList((prev) =>
+      prev.map((l) =>
+        l.id === linkId ? { ...l, revokedAt: new Date().toISOString() } : l
+      )
+    );
+    if (isLiveUuid && workspaceId) {
+      await fetch(
+        `/api/share-links/${linkId}?workspaceId=${encodeURIComponent(workspaceId)}`,
+        { method: "DELETE" }
+      );
+    }
+  };
 
   /**
    * Auto-starts background upload immediately after File Explorer selection
@@ -689,7 +756,11 @@ export default function ProjectPage() {
         projects={projectsList}
         currentProjectId={project.id}
         folderName={
-          showDeleted ? "Recently Deleted" : activeFolder?.name ?? null
+          showShareLinks
+            ? "Share Links"
+            : showDeleted
+              ? "Recently Deleted"
+              : activeFolder?.name ?? null
         }
         sidebarOpen={sidebarOpen}
         searchQuery={searchQuery}
@@ -723,19 +794,31 @@ export default function ProjectPage() {
           open={sidebarOpen}
           selectedFolderId={selectedFolderId}
           showDeleted={showDeleted}
+          showShareLinks={showShareLinks}
+          shareLinkCount={shareLinksList.filter((l) => !l.revokedAt).length}
           onSelectFolder={(folderId) => {
             setShowDeleted(false);
+            setShowShareLinks(false);
             setSelectedFolderId(folderId);
           }}
-          onSelectDeleted={() => setShowDeleted(true)}
+          onSelectDeleted={() => {
+            setShowShareLinks(false);
+            setShowDeleted(true);
+          }}
+          onSelectShareLinks={() => {
+            setShowDeleted(false);
+            setShowShareLinks(true);
+          }}
           onOpenShareModal={() => setShareOpen(true)}
         />
 
         <main
           onContextMenu={(e) => {
             if (
-              e.target instanceof HTMLElement &&
-              (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")
+              showShareLinks ||
+              (e.target instanceof HTMLElement &&
+                (e.target.tagName === "INPUT" ||
+                  e.target.tagName === "TEXTAREA"))
             ) {
               return;
             }
@@ -744,7 +827,14 @@ export default function ProjectPage() {
           }}
           className="flex min-w-0 flex-1 flex-col overflow-hidden"
         >
-          <AssetGrid
+          {showShareLinks ? (
+            <ShareLinksPanel
+              links={shareLinksList}
+              onCreateNew={() => setShareOpen(true)}
+              onRevoke={(linkId) => void handleRevokeShareLink(linkId)}
+            />
+          ) : (
+            <AssetGrid
             assets={filteredAssets}
             selectedIds={selectedIds}
             workspaceId={isLiveUuid ? workspaceId : null}
@@ -789,6 +879,7 @@ export default function ProjectPage() {
                 : undefined
             }
           />
+          )}
         </main>
       </div>
 
@@ -865,6 +956,23 @@ export default function ProjectPage() {
         projectName={project.name}
         workspaceId={isLiveUuid ? workspaceId : null}
         projectId={isLiveUuid ? projectId : null}
+        onCreated={(created) => {
+          setShareLinksList((prev) => [
+            {
+              id: created.id,
+              label: `${project.name} Review`,
+              scopeType: "project",
+              hasPassword: created.hasPassword,
+              allowComments: created.allowComments,
+              allowDownloads: created.allowDownloads,
+              expiresAt: created.expiresAt,
+              revokedAt: null,
+              createdAt: "Just now",
+              shareUrl: created.shareUrl,
+            },
+            ...prev,
+          ]);
+        }}
       />
     </div>
   );

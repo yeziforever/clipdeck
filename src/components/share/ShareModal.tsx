@@ -10,6 +10,14 @@ interface ShareModalProps {
   projectName: string;
   workspaceId?: string | null;
   projectId?: string | null;
+  onCreated?: (summary: {
+    id: string;
+    shareUrl: string;
+    hasPassword: boolean;
+    allowComments: boolean;
+    allowDownloads: boolean;
+    expiresAt: string | null;
+  }) => void;
 }
 
 export function ShareModal({
@@ -18,11 +26,13 @@ export function ShareModal({
   projectName,
   workspaceId,
   projectId,
+  onCreated,
 }: ShareModalProps) {
   const [requirePassword, setRequirePassword] = useState(true);
   const [password, setPassword] = useState("mythos2026");
   const [allowComments, setAllowComments] = useState(true);
   const [allowDownloads, setAllowDownloads] = useState(false);
+  const [expiryPreset, setExpiryPreset] = useState<"never" | "24h" | "7d" | "30d">("7d");
   const [copied, setCopied] = useState(false);
   const [creating, setCreating] = useState(false);
   const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
@@ -35,8 +45,27 @@ export function ShareModal({
       ? `${window.location.origin}/s/demo-mythos-review`
       : "/s/demo-mythos-review");
 
+  const computeExpiresAt = (): string | null => {
+    if (expiryPreset === "never") return null;
+    const hours = expiryPreset === "24h" ? 24 : expiryPreset === "7d" ? 168 : 720;
+    return new Date(Date.now() + hours * 3_600_000).toISOString();
+  };
+
   const handleCreateLiveLink = async () => {
-    if (!workspaceId || !projectId) return;
+    const expiresAt = computeExpiresAt();
+    if (!workspaceId || !projectId) {
+      const demoUrl = `${window.location.origin}/s/demo-mythos-review`;
+      setGeneratedUrl(demoUrl);
+      onCreated?.({
+        id: `demo-link-${Date.now()}`,
+        shareUrl: demoUrl,
+        hasPassword: requirePassword,
+        allowComments,
+        allowDownloads,
+        expiresAt,
+      });
+      return;
+    }
     setCreating(true);
     setErrorMsg(null);
     try {
@@ -49,14 +78,26 @@ export function ShareModal({
           password: requirePassword ? password : null,
           allowComments,
           allowDownloads,
+          expiresAt,
         }),
       });
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(err.error ?? `Failed to create share link (${res.status})`);
       }
-      const data = (await res.json()) as { shareUrl: string };
+      const data = (await res.json()) as {
+        shareLink: { id: string; expiresAt: string | null };
+        shareUrl: string;
+      };
       setGeneratedUrl(data.shareUrl);
+      onCreated?.({
+        id: data.shareLink.id,
+        shareUrl: data.shareUrl,
+        hasPassword: requirePassword,
+        allowComments,
+        allowDownloads,
+        expiresAt: data.shareLink.expiresAt,
+      });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not create link");
     } finally {
@@ -170,6 +211,24 @@ export function ShareModal({
                   className="h-4 w-4 accent-accent"
                 />
               </label>
+              <label className="flex items-center justify-between pt-1 text-text-primary">
+                <span>Link Expiration</span>
+                <select
+                  aria-label="Share link expiration"
+                  value={expiryPreset}
+                  onChange={(e) =>
+                    setExpiryPreset(
+                      e.target.value as "never" | "24h" | "7d" | "30d"
+                    )
+                  }
+                  className="rounded border border-border-subtle bg-canvas px-2 py-1 text-xs text-text-primary focus:border-accent focus:outline-none"
+                >
+                  <option value="never">Never</option>
+                  <option value="24h">24 hours</option>
+                  <option value="7d">7 days</option>
+                  <option value="30d">30 days</option>
+                </select>
+              </label>
             </div>
           </div>
 
@@ -183,14 +242,18 @@ export function ShareModal({
           ) : null}
 
           <div className="mt-5 flex items-center justify-end gap-2">
-            {isLiveMode && !generatedUrl ? (
+            {!generatedUrl ? (
               <button
                 type="button"
                 disabled={creating}
                 onClick={() => void handleCreateLiveLink()}
                 className="rounded-md bg-cta px-3 py-1.5 text-xs font-semibold text-cta-ink hover:bg-cta-hover disabled:opacity-50"
               >
-                {creating ? "Creating..." : "Create Share Link"}
+                {creating
+                  ? "Creating..."
+                  : isLiveMode
+                    ? "Create Share Link"
+                    : "Save Link"}
               </button>
             ) : null}
             <Dialog.Close asChild>

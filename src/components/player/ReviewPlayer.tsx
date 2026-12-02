@@ -357,7 +357,7 @@ export function ReviewPlayer({
       className={
         isPseudoFullscreen
           ? "fixed inset-0 z-50 flex flex-col bg-canvas"
-          : "flex h-screen flex-col bg-canvas"
+          : "flex h-full min-h-0 flex-col bg-canvas"
       }
     >
       {/* Top Player Bar */}

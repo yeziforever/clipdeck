@@ -9,8 +9,11 @@ interface ProjectSidebarProps {
   open: boolean;
   selectedFolderId: string | null;
   showDeleted: boolean;
+  showShareLinks?: boolean;
+  shareLinkCount?: number;
   onSelectFolder: (folderId: string | null) => void;
   onSelectDeleted: () => void;
+  onSelectShareLinks?: () => void;
   onOpenShareModal: () => void;
 }
 
@@ -19,8 +22,11 @@ export function ProjectSidebar({
   open,
   selectedFolderId,
   showDeleted,
+  showShareLinks = false,
+  shareLinkCount = 0,
   onSelectFolder,
   onSelectDeleted,
+  onSelectShareLinks,
   onOpenShareModal,
 }: ProjectSidebarProps) {
   if (!open) return null;
@@ -105,11 +111,29 @@ export function ProjectSidebar({
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => onSelectShareLinks?.()}
+            className={`mb-1 flex w-full items-center justify-between rounded-md px-2.5 py-2 text-[13px] transition-colors ${
+              showShareLinks
+                ? "bg-accent-soft font-medium text-accent"
+                : "text-text-secondary hover:bg-surface hover:text-text-primary"
+            }`}
+          >
+            <span className="flex items-center gap-2.5 truncate">
+              <Link2 className="h-4 w-4 shrink-0 text-accent" />
+              <span className="truncate">All Share Links</span>
+            </span>
+            <span className="font-mono text-[12px] text-text-muted">
+              {shareLinkCount}
+            </span>
+          </button>
+
           <Link
             href="/s/demo-mythos-review"
             className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
           >
-            <Link2 className="h-4 w-4 text-accent" />
+            <Link2 className="h-4 w-4 text-text-muted" />
             <span className="truncate">Client Review Demo</span>
           </Link>
         </div>

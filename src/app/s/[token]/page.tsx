@@ -2,7 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { AlertCircle, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Clapperboard,
+  Download,
+  Film,
+  Loader2,
+  MessageSquare,
+} from "lucide-react";
+import { BRAND } from "@/lib/brand";
 import {
   MOCK_ASSETS,
   MOCK_COMMENTS,
@@ -11,6 +20,9 @@ import {
   type MockComment,
   type ReviewStatus,
 } from "@/lib/mock/data";
+import { formatAspectRatio } from "@/lib/projection";
+import { formatShortDuration } from "@/lib/timecode";
+import { StatusPill } from "@/components/grid/StatusPill";
 import { ReviewPlayer } from "@/components/player/ReviewPlayer";
 import { PasswordGate } from "@/components/share/PasswordGate";
 
@@ -27,8 +39,16 @@ export default function GuestSharePage() {
   const [error, setError] = useState<string | null>(null);
   const [projectName, setProjectName] = useState(MOCK_PROJECT.name);
   const [requiresPassword, setRequiresPassword] = useState(true);
-  const [liveAsset, setLiveAsset] = useState<MockAsset | null>(null);
-  const [liveComments, setLiveComments] = useState<MockComment[]>([]);
+  const [allowDownloads, setAllowDownloads] = useState(false);
+
+  const [sharedAssets, setSharedAssets] = useState<MockAsset[]>(
+    isDemo ? MOCK_ASSETS : []
+  );
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
+  const [liveCommentsByVersion, setLiveCommentsByVersion] = useState<
+    Record<string, MockComment[]>
+  >({});
+
   const [pwInput, setPwInput] = useState("");
   const [nameInput, setNameInput] = useState("");
   const [verifyError, setVerifyError] = useState<string | null>(null);
@@ -46,6 +66,7 @@ export default function GuestSharePage() {
       const data = (await res.json()) as {
         projectName: string;
         requiresPassword: boolean;
+        allowDownloads: boolean;
         assets: Array<{
           id: string;
           projectId: string;
@@ -59,87 +80,101 @@ export default function GuestSharePage() {
 
       setProjectName(data.projectName);
       setRequiresPassword(data.requiresPassword);
+      setAllowDownloads(data.allowDownloads);
 
-      if (!data.requiresPassword && data.assets[0]?.activeVersionId) {
-        const first = data.assets[0];
-        const verId = first.activeVersionId!;
-        const signRes = await fetch("/api/media/sign", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ assetVersionId: verId, kind: "video" }),
-        });
-        const signed = signRes.ok
-          ? ((await signRes.json()) as { url: string })
-          : { url: "" };
+      if (!data.requiresPassword) {
+        const hydrated = await Promise.all(
+          data.assets
+            .filter((a) => Boolean(a.activeVersionId))
+            .map(async (item) => {
+              const verId = item.activeVersionId!;
+              const signRes = await fetch("/api/media/sign", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ assetVersionId: verId, kind: "video" }),
+              });
+              const signed = signRes.ok
+                ? ((await signRes.json()) as { url: string })
+                : { url: "" };
 
-        const cRes = await fetch(`/api/versions/${verId}/comments`);
-        const cData = cRes.ok
-          ? ((await cRes.json()) as {
-              comments: Array<{
-                id: string;
-                assetVersionId: string;
-                parentId: string | null;
-                guestName: string | null;
-                timecodeMs: number | null;
-                frameNumber: number | null;
-                body: string;
-                annotationJson: MockComment["annotationJson"];
-                isResolved: boolean;
-                createdAt: string;
-              }>;
+              const cRes = await fetch(`/api/versions/${verId}/comments`);
+              const cData = cRes.ok
+                ? ((await cRes.json()) as {
+                    comments: Array<{
+                      id: string;
+                      assetVersionId: string;
+                      parentId: string | null;
+                      guestName: string | null;
+                      timecodeMs: number | null;
+                      frameNumber: number | null;
+                      body: string;
+                      annotationJson: MockComment["annotationJson"];
+                      isResolved: boolean;
+                      createdAt: string;
+                    }>;
+                  })
+                : { comments: [] };
+
+              const mappedComments: MockComment[] = cData.comments.map((c) => ({
+                id: c.id,
+                assetVersionId: c.assetVersionId,
+                parentId: c.parentId,
+                authorName: c.guestName ?? "Editor",
+                authorInitials: (c.guestName ?? "ED").slice(0, 2).toUpperCase(),
+                isGuest: Boolean(c.guestName),
+                timecodeMs: c.timecodeMs,
+                frameNumber: c.frameNumber,
+                body: c.body,
+                annotationJson: c.annotationJson,
+                isResolved: c.isResolved,
+                createdAt: new Date(c.createdAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }),
+              }));
+
+              setLiveCommentsByVersion((prev) => ({
+                ...prev,
+                [verId]: mappedComments,
+              }));
+
+              const asset: MockAsset = {
+                id: item.id,
+                projectId: item.projectId,
+                folderId: item.folderId,
+                title: item.title,
+                reviewStatus: item.reviewStatus,
+                activeVersionId: verId,
+                commentCount: mappedComments.length,
+                uploadedBy: "Studio",
+                createdAtLabel: new Date(item.createdAt).toLocaleDateString(),
+                versions: [
+                  {
+                    id: verId,
+                    versionNumber: 1,
+                    videoUrl: signed.url,
+                    posterUrl: "",
+                    spriteUrl: "",
+                    sizeBytes: 0,
+                    durationMs: 0,
+                    fpsNum: 30,
+                    fpsDen: 1,
+                    isVfr: false,
+                    dropFrame: false,
+                    width: 1920,
+                    height: 1080,
+                    uploadedBy: "Studio",
+                    createdAt: item.createdAt,
+                  },
+                ],
+              };
+              return asset;
             })
-          : { comments: [] };
-
-        setLiveComments(
-          cData.comments.map((c) => ({
-            id: c.id,
-            assetVersionId: c.assetVersionId,
-            parentId: c.parentId,
-            authorName: c.guestName ?? "Editor",
-            authorInitials: (c.guestName ?? "ED").slice(0, 2).toUpperCase(),
-            isGuest: Boolean(c.guestName),
-            timecodeMs: c.timecodeMs,
-            frameNumber: c.frameNumber,
-            body: c.body,
-            annotationJson: c.annotationJson,
-            isResolved: c.isResolved,
-            createdAt: new Date(c.createdAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-          }))
         );
-
-        setLiveAsset({
-          id: first.id,
-          projectId: first.projectId,
-          folderId: first.folderId,
-          title: first.title,
-          reviewStatus: first.reviewStatus,
-          activeVersionId: verId,
-          commentCount: cData.comments.length,
-          uploadedBy: "Studio",
-          createdAtLabel: new Date(first.createdAt).toLocaleDateString(),
-          versions: [
-            {
-              id: verId,
-              versionNumber: 1,
-              videoUrl: signed.url,
-              posterUrl: "",
-              spriteUrl: "",
-              sizeBytes: 0,
-              durationMs: 0,
-              fpsNum: 30,
-              fpsDen: 1,
-              isVfr: false,
-              dropFrame: false,
-              width: 1920,
-              height: 1080,
-              uploadedBy: "Studio",
-              createdAt: first.createdAt,
-            },
-          ],
-        });
+        setSharedAssets(hydrated);
+        if (hydrated.length === 1) {
+          setSelectedAssetId(hydrated[0]!.id);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Share link unavailable");
@@ -152,22 +187,12 @@ export default function GuestSharePage() {
     void loadShareView();
   }, [loadShareView]);
 
-  if (isDemo) {
-    if (!guestName) {
-      return (
-        <PasswordGate
-          projectName={MOCK_PROJECT.name}
-          demoPassword={DEMO_PASSWORD}
-          onUnlock={setGuestName}
-        />
-      );
-    }
+  if (isDemo && !guestName) {
     return (
-      <ReviewPlayer
-        asset={MOCK_ASSETS[0]!}
-        initialComments={MOCK_COMMENTS}
-        guestMode
-        guestName={guestName}
+      <PasswordGate
+        projectName={MOCK_PROJECT.name}
+        demoPassword={DEMO_PASSWORD}
+        onUnlock={setGuestName}
       />
     );
   }
@@ -195,7 +220,7 @@ export default function GuestSharePage() {
     );
   }
 
-  if (requiresPassword) {
+  if (!isDemo && requiresPassword) {
     const handleLiveVerify = async (e: React.FormEvent) => {
       e.preventDefault();
       setVerifyError(null);
@@ -262,65 +287,212 @@ export default function GuestSharePage() {
     );
   }
 
-  if (!liveAsset) {
+  const selectedAsset =
+    sharedAssets.find((a) => a.id === selectedAssetId) ?? null;
+
+  // Player View for a selected shared clip
+  if (selectedAsset) {
+    const activeVerId = selectedAsset.activeVersionId;
+    const initialComments = isDemo
+      ? MOCK_COMMENTS
+      : liveCommentsByVersion[activeVerId] ?? [];
+
     return (
-      <main className="flex min-h-screen items-center justify-center bg-canvas text-xs text-text-secondary">
-        No clips shared in this review link yet.
-      </main>
+      <div className="flex h-screen flex-col bg-canvas">
+        {sharedAssets.length > 1 ? (
+          <div className="flex h-10 shrink-0 items-center justify-between border-b border-border-subtle bg-sidebar px-4">
+            <button
+              type="button"
+              onClick={() => setSelectedAssetId(null)}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary hover:text-text-primary"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              All Shared Clips ({sharedAssets.length})
+            </button>
+
+            <div className="flex items-center gap-2">
+              {allowDownloads ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch("/api/media/sign", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        assetVersionId: activeVerId,
+                        kind: "download",
+                      }),
+                    });
+                    if (res.ok) {
+                      const d = (await res.json()) as { url: string };
+                      window.open(d.url, "_blank", "noopener,noreferrer");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded bg-surface px-2.5 py-1 text-xs text-text-primary hover:bg-surface-hover"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download
+                </button>
+              ) : null}
+              <span className="text-xs text-text-muted">
+                Reviewing as <strong className="text-text-primary">{guestName ?? "Guest"}</strong>
+              </span>
+            </div>
+          </div>
+        ) : null}
+
+        <div className="min-h-0 flex-1">
+          <ReviewPlayer
+            key={selectedAsset.id}
+            asset={selectedAsset}
+            initialComments={initialComments}
+            guestMode
+            guestName={guestName ?? "Guest Reviewer"}
+            onPersistComment={
+              isDemo
+                ? undefined
+                : async (input) => {
+                    const res = await fetch(
+                      `/api/versions/${input.versionId}/comments`,
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          body: input.body,
+                          parentId: input.parentId,
+                          timecodeMs: input.timecodeMs,
+                          frameNumber: input.frameNumber,
+                          guestName: guestName ?? "Guest Reviewer",
+                          annotationJson:
+                            input.shapes.length > 0
+                              ? { version: 1, shapes: input.shapes }
+                              : null,
+                        }),
+                      }
+                    );
+                    if (!res.ok) return null;
+                    const data = (await res.json()) as {
+                      comment: {
+                        id: string;
+                        assetVersionId: string;
+                        parentId: string | null;
+                        guestName: string | null;
+                        timecodeMs: number | null;
+                        frameNumber: number | null;
+                        body: string;
+                        annotationJson: MockComment["annotationJson"];
+                        isResolved: boolean;
+                      };
+                    };
+                    return {
+                      id: data.comment.id,
+                      assetVersionId: data.comment.assetVersionId,
+                      parentId: data.comment.parentId,
+                      authorName:
+                        data.comment.guestName ?? guestName ?? "Guest",
+                      authorInitials: (guestName ?? "G")
+                        .slice(0, 2)
+                        .toUpperCase(),
+                      isGuest: true,
+                      timecodeMs: data.comment.timecodeMs,
+                      frameNumber: data.comment.frameNumber,
+                      body: data.comment.body,
+                      annotationJson: data.comment.annotationJson,
+                      isResolved: data.comment.isResolved,
+                      createdAt: "Just now",
+                    };
+                  }
+            }
+          />
+        </div>
+      </div>
     );
   }
 
+  // Multi-Clip Guest Deck Grid View
   return (
-    <ReviewPlayer
-      asset={liveAsset}
-      initialComments={liveComments}
-      guestMode
-      guestName={guestName ?? "Guest Reviewer"}
-      onPersistComment={async (input) => {
-        const res = await fetch(`/api/versions/${input.versionId}/comments`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            body: input.body,
-            parentId: input.parentId,
-            timecodeMs: input.timecodeMs,
-            frameNumber: input.frameNumber,
-            guestName: guestName ?? "Guest Reviewer",
-            annotationJson:
-              input.shapes.length > 0
-                ? { version: 1, shapes: input.shapes }
-                : null,
-          }),
-        });
-        if (!res.ok) return null;
-        const data = (await res.json()) as {
-          comment: {
-            id: string;
-            assetVersionId: string;
-            parentId: string | null;
-            guestName: string | null;
-            timecodeMs: number | null;
-            frameNumber: number | null;
-            body: string;
-            annotationJson: MockComment["annotationJson"];
-            isResolved: boolean;
-          };
-        };
-        return {
-          id: data.comment.id,
-          assetVersionId: data.comment.assetVersionId,
-          parentId: data.comment.parentId,
-          authorName: data.comment.guestName ?? guestName ?? "Guest",
-          authorInitials: (guestName ?? "G").slice(0, 2).toUpperCase(),
-          isGuest: true,
-          timecodeMs: data.comment.timecodeMs,
-          frameNumber: data.comment.frameNumber,
-          body: data.comment.body,
-          annotationJson: data.comment.annotationJson,
-          isResolved: data.comment.isResolved,
-          createdAt: "Just now",
-        };
-      }}
-    />
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <header className="flex h-14 items-center justify-between border-b border-border-subtle bg-sidebar px-6">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-md bg-cta text-cta-ink">
+            <Clapperboard className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+              {BRAND.name} Client Review
+            </p>
+            <h1 className="text-sm font-semibold text-text-primary">
+              {projectName}
+            </h1>
+          </div>
+        </div>
+
+        <span className="text-xs text-text-secondary">
+          {sharedAssets.length}{" "}
+          {sharedAssets.length === 1 ? "Clip" : "Clips"} · Guest:{" "}
+          <strong className="text-text-primary">{guestName ?? "Reviewer"}</strong>
+        </span>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl flex-1 p-6">
+        {sharedAssets.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border-strong bg-surface/50 px-6 py-16 text-center text-xs text-text-secondary">
+            No clips shared in this review link yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {sharedAssets.map((asset) => {
+              const active =
+                asset.versions.find((v) => v.id === asset.activeVersionId) ??
+                asset.versions[0];
+              if (!active) return null;
+              return (
+                <button
+                  key={asset.id}
+                  type="button"
+                  onClick={() => setSelectedAssetId(asset.id)}
+                  className="group flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface text-left shadow-md shadow-black/40 transition-all hover:border-accent hover:bg-surface-hover"
+                >
+                  <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden border-b border-border-subtle bg-media">
+                    {active.posterUrl ? (
+                      <img
+                        src={active.posterUrl}
+                        alt={asset.title}
+                        loading="lazy"
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <Film className="h-7 w-7 text-text-muted opacity-60" />
+                    )}
+                    <div className="absolute bottom-2 left-2 flex items-center gap-1.5">
+                      <span className="rounded bg-canvas/85 px-1.5 py-0.5 font-mono text-[10px] text-text-primary">
+                        {formatShortDuration(active.durationMs)}
+                      </span>
+                      {asset.commentCount > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded bg-canvas/85 px-1.5 py-0.5 font-mono text-[10px] text-accent">
+                          <MessageSquare className="h-2.5 w-2.5" />
+                          {asset.commentCount}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="flex flex-1 flex-col justify-between gap-2 px-3.5 py-3">
+                    <p className="truncate text-[13px] font-semibold text-text-primary group-hover:text-accent">
+                      {asset.title}
+                    </p>
+                    <div className="flex items-center justify-between border-t border-border-subtle pt-2">
+                      <StatusPill status={asset.reviewStatus} readOnly />
+                      <span className="font-mono text-[11px] text-text-muted">
+                        {formatAspectRatio(active.width, active.height)}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

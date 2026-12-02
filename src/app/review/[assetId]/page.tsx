@@ -212,7 +212,7 @@ export default function ReviewAssetPage() {
   }
 
   return (
-    <>
+    <div className="h-screen overflow-hidden">
       <ReviewPlayer
         asset={asset}
         initialComments={isLiveUuid ? liveComments : MOCK_COMMENTS}
@@ -279,6 +279,6 @@ export default function ReviewAssetPage() {
         workspaceId={isLiveUuid ? workspaceId : null}
         projectId={isLiveUuid ? asset.projectId : null}
       />
-    </>
+    </div>
   );
 }

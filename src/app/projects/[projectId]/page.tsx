@@ -778,6 +778,41 @@ export default function ProjectPage() {
     setSelectedIds(new Set());
   };
 
+  const handleBulkPermanentDeleteAssets = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+
+    setDeletingIds((prev) => new Set([...prev, ...ids]));
+    await new Promise((resolve) => window.setTimeout(resolve, 240));
+
+    if (!isLiveUuid) {
+      setDeletedDemoAssets((prev) => prev.filter((a) => !idSet.has(a.id)));
+    } else {
+      setAssets((prev) => prev.filter((a) => !idSet.has(a.id)));
+      if (workspaceId) {
+        await Promise.all(
+          ids.map((id) =>
+            fetch(
+              `/api/assets/${id}?workspaceId=${encodeURIComponent(workspaceId)}&permanent=true`,
+              { method: "DELETE" }
+            )
+          )
+        );
+      }
+    }
+
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+  };
+
   const handleBulkStatusChange = async (ids: string[], next: ReviewStatus) => {
     if (ids.length === 0) return;
     for (const id of ids) {
@@ -1069,6 +1104,9 @@ export default function ProjectPage() {
             }
             onBulkShare={() => setShareOpen(true)}
             onBulkDelete={(ids) => void handleBulkDeleteAssets(ids)}
+            onBulkPermanentDelete={(ids) =>
+              void handleBulkPermanentDeleteAssets(ids)
+            }
             onBulkRestore={(ids) => void handleBulkRestoreAssets(ids)}
             onCreateShareLink={() => setShareOpen(true)}
             onDownloadAsset={(a) => void handleDownloadAsset(a)}
@@ -1080,6 +1118,9 @@ export default function ProjectPage() {
               fileInputRef.current?.click();
             }}
             onDeleteAsset={(id) => void handleDeleteAsset(id)}
+            onPermanentDeleteAsset={(id) =>
+              void handleBulkPermanentDeleteAssets([id])
+            }
             onRestoreAsset={(id) => void handleRestoreAsset(id)}
             onResetFilters={
               showDeleted ||

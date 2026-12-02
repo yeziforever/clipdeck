@@ -127,7 +127,7 @@ export function GlobalIconRail({
                               </span>
                             ) : null}
                           </p>
-                          <p className="mt-0.5 truncate text-[11px] text-text-muted">
+                          <p className="mt-0.5 truncate text-[11.5px] text-text-secondary">
                             {item.clipTitle} · {item.timeLabel}
                           </p>
                         </div>

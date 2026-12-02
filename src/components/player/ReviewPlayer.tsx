@@ -678,7 +678,7 @@ export function ReviewPlayer({
             <button
               type="button"
               onClick={onOpenShareModal}
-              className="btn-cta-gradient inline-flex h-7 items-center gap-1.5 rounded-md px-3 text-xs font-semibold text-cta-ink transition-all"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md bg-cta px-3 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
             >
               <Share2 className="h-3.5 w-3.5" />
               Share

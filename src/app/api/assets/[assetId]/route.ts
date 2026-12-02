@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { assets, assetVersions } from "@/db/schema";
+import { withWorkspace } from "@/db/scope";
 import { getServerSession } from "@/lib/auth";
 import {
   AuthorizationError,
@@ -176,7 +177,9 @@ export async function DELETE(
   }
 
   const { assetId } = await context.params;
-  const workspaceId = new URL(request.url).searchParams.get("workspaceId");
+  const searchParams = new URL(request.url).searchParams;
+  const workspaceId = searchParams.get("workspaceId");
+  const permanent = searchParams.get("permanent") === "true";
   if (
     !uuidSchema.safeParse(assetId).success ||
     !uuidSchema.safeParse(workspaceId).success
@@ -188,6 +191,65 @@ export async function DELETE(
   }
 
   try {
+    if (permanent) {
+      await requireWorkspacePermission({
+        userId: session.user.id,
+        workspaceId: workspaceId!,
+        action: "asset:delete",
+      });
+
+      const db = getDb();
+      const [existing] = await db
+        .select()
+        .from(assets)
+        .where(
+          and(eq(assets.id, assetId), eq(assets.workspaceId, workspaceId!))
+        )
+        .limit(1);
+
+      if (!existing) {
+        return NextResponse.json({ error: "Asset not found" }, { status: 404 });
+      }
+
+      const versions = await db
+        .select()
+        .from(assetVersions)
+        .where(
+          and(
+            eq(assetVersions.assetId, assetId),
+            eq(assetVersions.workspaceId, workspaceId!)
+          )
+        );
+
+      const keys: string[] = [];
+      let reclaimBytes = 0;
+      for (const v of versions) {
+        if (v.storageKey) keys.push(v.storageKey);
+        if (v.posterKey) keys.push(v.posterKey);
+        if (v.spriteKey) keys.push(v.spriteKey);
+        reclaimBytes += v.sizeBytes ?? 0;
+      }
+
+      if (keys.length > 0) {
+        const storage = getStorageProvider();
+        await storage.deleteObjects(keys).catch(() => {});
+      }
+
+      await db
+        .delete(assets)
+        .where(
+          and(eq(assets.id, assetId), eq(assets.workspaceId, workspaceId!))
+        );
+
+      if (reclaimBytes > 0) {
+        await withWorkspace(workspaceId!, db)
+          .adjustStorageUsage(-reclaimBytes)
+          .catch(() => {});
+      }
+
+      return NextResponse.json({ purged: true, assetId });
+    }
+
     const asset = await softDeleteAsset({
       userId: session.user.id,
       workspaceId: workspaceId!,

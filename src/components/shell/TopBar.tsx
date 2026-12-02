@@ -235,7 +235,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenShareModal}
-            className="btn-cta-gradient flex h-9 items-center gap-1.5 rounded-md px-3.5 text-[13px] font-semibold text-cta-ink transition-all"
+            className="flex h-9 items-center gap-1.5 rounded-md bg-cta px-3.5 text-[13px] font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
           >
             <Share2 className="h-4 w-4" />
             Share
@@ -289,7 +289,7 @@ export function TopBar({
                                 </span>
                               ) : null}
                             </p>
-                            <p className="mt-0.5 truncate text-[11px] text-text-muted">
+                            <p className="mt-0.5 truncate text-[11.5px] text-text-secondary">
                               {item.clipTitle} · {item.timeLabel}
                             </p>
                           </div>

@@ -46,6 +46,7 @@ interface AssetGridProps {
   onBulkStatusChange?: (ids: string[], next: ReviewStatus) => void;
   onBulkShare?: (ids: string[]) => void;
   onBulkDelete?: (ids: string[]) => void;
+  onBulkPermanentDelete?: (ids: string[]) => void;
   onBulkRestore?: (ids: string[]) => void;
   onCreateShareLink?: (asset: MockAsset) => void;
   onDownloadAsset?: (asset: MockAsset) => void;
@@ -54,6 +55,7 @@ interface AssetGridProps {
   onMoveAsset?: (assetId: string, folderId: string | null) => void;
   onUploadNewVersion?: (asset: MockAsset) => void;
   onDeleteAsset?: (assetId: string) => void;
+  onPermanentDeleteAsset?: (assetId: string) => void;
   onRestoreAsset?: (assetId: string) => void;
   onResetFilters?: () => void;
 }
@@ -80,6 +82,7 @@ export function AssetGrid({
   onBulkStatusChange,
   onBulkShare,
   onBulkDelete,
+  onBulkPermanentDelete,
   onBulkRestore,
   onCreateShareLink,
   onDownloadAsset,
@@ -88,6 +91,7 @@ export function AssetGrid({
   onMoveAsset,
   onUploadNewVersion,
   onDeleteAsset,
+  onPermanentDeleteAsset,
   onRestoreAsset,
   onResetFilters,
 }: AssetGridProps) {
@@ -385,98 +389,115 @@ export function AssetGrid({
               onMoveToFolder={onMoveAsset}
               onUploadNewVersion={onUploadNewVersion}
               onDelete={onDeleteAsset}
+              onPermanentDelete={onPermanentDeleteAsset}
               onRestore={onRestoreAsset}
             />
           ))}
         </div>
       )}
 
-      {/* Floating Animated Bulk Selection Action Bar */}
+      {/* Mathematically Centered Floating Bulk Selection Action Bar */}
       {selectedIds.size > 0 ? (
-        <div
-          role="region"
-          aria-label="Bulk actions"
-          className="animate-bar-in fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-2xl border border-border-strong bg-sidebar/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-md"
-        >
-          <span className="rounded-lg bg-accent-soft px-2.5 py-1 text-xs font-semibold tabular-nums text-accent">
-            {selectedIds.size} selected
-          </span>
+        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4">
+          <div
+            role="region"
+            aria-label="Bulk actions"
+            className="animate-bar-in pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-border-strong bg-sidebar/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-md"
+          >
+            <span className="rounded-lg bg-surface px-2.5 py-1 text-xs font-semibold tabular-nums text-text-primary">
+              {selectedIds.size} selected
+            </span>
 
-          <div className="h-4 w-px bg-border-subtle" />
+            <div className="h-4 w-px bg-border-subtle" />
 
-          {!isDeletedView && onBulkShare ? (
-            <button
-              type="button"
-              onClick={() => onBulkShare(Array.from(selectedIds))}
-              className="btn-cta-gradient inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-cta-ink transition-transform active:scale-95"
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              Share
-            </button>
-          ) : null}
+            {!isDeletedView && onBulkShare ? (
+              <button
+                type="button"
+                onClick={() => onBulkShare(Array.from(selectedIds))}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-cta px-3 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover active:scale-95"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                Share
+              </button>
+            ) : null}
 
-          {!isDeletedView && onBulkStatusChange ? (
-            <select
-              aria-label="Bulk set status"
-              defaultValue=""
-              onChange={(e) => {
-                const val = e.target.value as ReviewStatus | "";
-                if (val) {
-                  onBulkStatusChange(Array.from(selectedIds), val);
-                  e.target.value = "";
-                }
-              }}
-              className="h-8 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-medium text-text-primary focus:border-accent focus:outline-none"
-            >
-              <option value="" disabled className="bg-surface">
-                Set Status…
-              </option>
-              <option value="needs_review" className="bg-surface">
-                Needs Review
-              </option>
-              <option value="in_progress" className="bg-surface">
-                In Progress
-              </option>
-              <option value="revisions" className="bg-surface">
-                Revisions
-              </option>
-              <option value="approved" className="bg-surface">
-                Approved
-              </option>
-            </select>
-          ) : null}
+            {!isDeletedView && onBulkStatusChange ? (
+              <select
+                aria-label="Bulk set status"
+                defaultValue=""
+                onChange={(e) => {
+                  const val = e.target.value as ReviewStatus | "";
+                  if (val) {
+                    onBulkStatusChange(Array.from(selectedIds), val);
+                    e.target.value = "";
+                  }
+                }}
+                className="h-8 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-medium text-text-primary focus:border-accent focus:outline-none"
+              >
+                <option value="" disabled className="bg-surface">
+                  Set Status…
+                </option>
+                <option value="needs_review" className="bg-surface">
+                  Needs Review
+                </option>
+                <option value="in_progress" className="bg-surface">
+                  In Progress
+                </option>
+                <option value="revisions" className="bg-surface">
+                  Revisions
+                </option>
+                <option value="approved" className="bg-surface">
+                  Approved
+                </option>
+              </select>
+            ) : null}
 
-          {isDeletedView && onBulkRestore ? (
-            <button
-              type="button"
-              onClick={() => onBulkRestore(Array.from(selectedIds))}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent-soft px-3 text-xs font-semibold text-accent transition-transform hover:opacity-90 active:scale-95"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Restore ({selectedIds.size})
-            </button>
-          ) : onBulkDelete ? (
-            <button
-              type="button"
-              onClick={() => onBulkDelete(Array.from(selectedIds))}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-danger-bg px-3 text-xs font-semibold text-danger-fg transition-all hover:opacity-90 active:scale-95"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete ({selectedIds.size})
-            </button>
-          ) : null}
+            {isDeletedView ? (
+              <>
+                {onBulkRestore ? (
+                  <button
+                    type="button"
+                    onClick={() => onBulkRestore(Array.from(selectedIds))}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-surface px-3 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-hover active:scale-95"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Restore ({selectedIds.size})
+                  </button>
+                ) : null}
+                {onBulkPermanentDelete ? (
+                  <button
+                    type="button"
+                    onClick={() => onBulkPermanentDelete(Array.from(selectedIds))}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-danger-bg px-3 text-xs font-semibold text-danger-fg transition-opacity hover:opacity-90 active:scale-95"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete Forever ({selectedIds.size})
+                  </button>
+                ) : null}
+              </>
+            ) : onBulkDelete ? (
+              <button
+                type="button"
+                onClick={() => onBulkDelete(Array.from(selectedIds))}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-danger-bg px-3 text-xs font-semibold text-danger-fg transition-opacity hover:opacity-90 active:scale-95"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Delete ({selectedIds.size})
+              </button>
+            ) : null}
 
-          {onClearSelection ? (
-            <button
-              type="button"
-              onClick={onClearSelection}
-              aria-label="Clear selection"
-              title="Clear selection"
-              className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface hover:text-text-primary"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          ) : null}
+            {onClearSelection ? (
+              <button
+                type="button"
+                onClick={onClearSelection}
+                aria-label="Clear selection"
+                title="Clear selection"
+                className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

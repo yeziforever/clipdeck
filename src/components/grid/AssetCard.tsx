@@ -42,6 +42,7 @@ interface AssetCardProps {
   onMoveToFolder?: (assetId: string, folderId: string | null) => void;
   onUploadNewVersion?: (asset: MockAsset) => void;
   onDelete?: (assetId: string) => void;
+  onPermanentDelete?: (assetId: string) => void;
   onRestore?: (assetId: string) => void;
 }
 
@@ -66,6 +67,7 @@ export function AssetCard({
   onMoveToFolder,
   onUploadNewVersion,
   onDelete,
+  onPermanentDelete,
   onRestore,
 }: AssetCardProps) {
   const [scrubFraction, setScrubFraction] = useState<number | null>(null);
@@ -109,7 +111,7 @@ export function AssetCard({
           : "animate-card-in hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/50"
       } ${
         selected
-          ? "border-accent ring-1 ring-accent"
+          ? "border-cta/70 ring-1 ring-cta/35"
           : "border-border-subtle hover:border-border-strong hover:bg-surface-hover"
       }`}
     >
@@ -444,16 +446,29 @@ export function AssetCard({
         </div>
 
         {/* Recessed Status Sub-Box (Frame.io 1:1) */}
-        {isDeletedView && onRestore ? (
-          <div className="rounded-lg border border-border-subtle bg-canvas/35 px-2.5 py-2">
-            <button
-              type="button"
-              onClick={() => onRestore(asset.id)}
-              className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent hover:opacity-90"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Restore
-            </button>
+        {isDeletedView ? (
+          <div className="flex items-center justify-between gap-1.5 rounded-lg border border-border-subtle bg-canvas/35 px-2 py-2">
+            {onRestore ? (
+              <button
+                type="button"
+                onClick={() => onRestore(asset.id)}
+                className="inline-flex items-center gap-1 rounded bg-surface px-2 py-1 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Restore
+              </button>
+            ) : null}
+            {onPermanentDelete ? (
+              <button
+                type="button"
+                onClick={() => onPermanentDelete(asset.id)}
+                aria-label={`Delete ${asset.title} forever`}
+                className="inline-flex items-center gap-1 rounded bg-danger-bg px-2 py-1 text-[11px] font-medium text-danger-fg transition-opacity hover:opacity-90"
+              >
+                <Trash2 className="h-3 w-3" />
+                Delete
+              </button>
+            ) : null}
           </div>
         ) : visibleFields.status ? (
           <div className="rounded-lg border border-border-subtle bg-canvas/35 px-2.5 py-2">

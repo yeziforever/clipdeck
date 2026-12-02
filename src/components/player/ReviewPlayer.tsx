@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Circle,
+  Columns2,
   Maximize2,
   Minimize2,
   MousePointer2,
@@ -43,6 +44,7 @@ import {
 } from "@/components/player/AnnotationCanvas";
 import { CommentSidebar } from "@/components/player/CommentSidebar";
 import { TimelineScrubber } from "@/components/player/TimelineScrubber";
+import { VersionComparePlayer } from "@/components/player/VersionComparePlayer";
 
 interface ReviewPlayerProps {
   asset: MockAsset;
@@ -127,6 +129,7 @@ export function ReviewPlayer({
   const [durationSec, setDurationSec] = useState(3);
   const [displayMode, setDisplayMode] = useState<TimecodeDisplayMode>("smpte");
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
+  const [isCompareMode, setIsCompareMode] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
 
   // Video dimensions & aspect-fit rect for SVG overlay
@@ -390,6 +393,15 @@ export function ReviewPlayer({
     mode: displayMode,
   });
 
+  if (isCompareMode && asset.versions.length > 1) {
+    return (
+      <VersionComparePlayer
+        asset={asset}
+        onExitCompare={() => setIsCompareMode(false)}
+      />
+    );
+  }
+
   return (
     <div
       className={
@@ -432,6 +444,17 @@ export function ReviewPlayer({
               </option>
             ))}
           </select>
+
+          {asset.versions.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => setIsCompareMode(true)}
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
+            >
+              <Columns2 className="h-3.5 w-3.5 text-accent" />
+              Compare
+            </button>
+          ) : null}
 
           {version.isVfr ? (
             <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] text-text-secondary">

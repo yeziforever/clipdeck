@@ -1,17 +1,26 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
+  Bell,
+  Check,
   ChevronDown,
   Clapperboard,
   FolderPlus,
+  HelpCircle,
+  LayoutGrid,
+  List,
   LogOut,
   PanelLeft,
   Plus,
   Search,
   Share2,
   SlidersHorizontal,
+  Sparkles,
+  X,
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import type { ReviewStatus } from "@/lib/mock/data";
@@ -19,6 +28,17 @@ import type { ReviewStatus } from "@/lib/mock/data";
 export interface ProjectSummaryOption {
   id: string;
   name: string;
+}
+
+export interface GridAppearance {
+  layout: "grid" | "list";
+  size: "sm" | "md" | "lg";
+}
+
+export interface VisibleCardFields {
+  status: boolean;
+  meta: boolean;
+  aspect: boolean;
 }
 
 interface TopBarProps {
@@ -30,6 +50,8 @@ interface TopBarProps {
   searchQuery: string;
   statusFilter: ReviewStatus | "all";
   sortBy: "newest" | "title" | "comments";
+  appearance?: GridAppearance;
+  visibleFields?: VisibleCardFields;
   onToggleSidebar: () => void;
   onSelectProject?: (projectId: string) => void;
   onCreateProject?: () => void;
@@ -37,6 +59,8 @@ interface TopBarProps {
   onSearchChange: (q: string) => void;
   onStatusFilterChange: (status: ReviewStatus | "all") => void;
   onSortChange: (sort: "newest" | "title" | "comments") => void;
+  onAppearanceChange?: (next: GridAppearance) => void;
+  onVisibleFieldsChange?: (next: VisibleCardFields) => void;
   onOpenUploadModal?: () => void;
   onOpenShareModal: () => void;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
@@ -59,6 +83,8 @@ export function TopBar({
   searchQuery,
   statusFilter,
   sortBy,
+  appearance = { layout: "grid", size: "md" },
+  visibleFields = { status: true, meta: true, aspect: true },
   onToggleSidebar,
   onSelectProject,
   onCreateProject,
@@ -66,10 +92,18 @@ export function TopBar({
   onSearchChange,
   onStatusFilterChange,
   onSortChange,
+  onAppearanceChange,
+  onVisibleFieldsChange,
   onOpenUploadModal,
   onOpenShareModal,
   searchInputRef,
 }: TopBarProps) {
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const visibleFieldCount = [
+    visibleFields.status,
+    visibleFields.meta,
+    visibleFields.aspect,
+  ].filter(Boolean).length;
   return (
     <header className="shrink-0 border-b border-border-subtle bg-sidebar">
       {/* Unified Studio Header */}
@@ -199,6 +233,63 @@ export function TopBar({
             Share
           </button>
 
+          {/* Notifications Popover */}
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button
+                type="button"
+                aria-label="Notifications"
+                title="Activity & Notifications"
+                className="relative flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+              >
+                <Bell className="h-4 w-4" />
+                <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                sideOffset={6}
+                className="animate-menu-in z-50 w-[280px] rounded-xl border border-border-strong bg-surface p-3 shadow-2xl"
+              >
+                <p className="mb-2 text-xs font-semibold text-text-primary">
+                  Recent Activity
+                </p>
+                <div className="space-y-2 text-xs">
+                  <div className="rounded-lg bg-sidebar p-2">
+                    <p className="text-text-primary">
+                      <strong>Client Reviewer</strong> commented at{" "}
+                      <span className="font-mono text-accent">00:00:00:15</span>
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-text-muted">
+                      Ben &amp; Finn v2 · 2h ago
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-sidebar p-2">
+                    <p className="text-text-primary">
+                      <strong>Aagaman Mythos</strong> marked clip{" "}
+                      <span className="text-text-secondary">Approved</span>
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-text-muted">
+                      Harold &amp; Margaret · Yesterday
+                    </p>
+                  </div>
+                </div>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+
+          {/* Keyboard Shortcuts Help */}
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
+
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
               <button
@@ -266,29 +357,223 @@ export function TopBar({
           })}
         </div>
 
-        <label className="flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-3 py-1.5 text-[13px] text-text-secondary">
-          <SlidersHorizontal className="h-3.5 w-3.5 text-text-muted" />
-          <span>Sort</span>
-          <select
-            aria-label="Sort assets"
-            value={sortBy}
-            onChange={(e) =>
-              onSortChange(e.target.value as "newest" | "title" | "comments")
-            }
-            className="bg-transparent font-medium text-text-primary focus:outline-none"
-          >
-            <option value="newest" className="bg-surface">
-              Newest
-            </option>
-            <option value="title" className="bg-surface">
-              Name
-            </option>
-            <option value="comments" className="bg-surface">
-              Most Comments
-            </option>
-          </select>
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Appearance (Grid/List + Card Size) */}
+          {onAppearanceChange ? (
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label="Appearance settings"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 py-1.5 text-[13px] text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                >
+                  {appearance.layout === "list" ? (
+                    <List className="h-3.5 w-3.5 text-text-muted" />
+                  ) : (
+                    <LayoutGrid className="h-3.5 w-3.5 text-text-muted" />
+                  )}
+                  <span>Appearance</span>
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={6}
+                  className="animate-menu-in z-50 w-[210px] space-y-2.5 rounded-xl border border-border-strong bg-surface p-3 shadow-2xl"
+                >
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                      Layout
+                    </p>
+                    <div className="grid grid-cols-2 gap-1 rounded-lg bg-canvas p-1 text-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAppearanceChange({ ...appearance, layout: "grid" })
+                        }
+                        className={`inline-flex items-center justify-center gap-1 rounded py-1 font-medium ${
+                          appearance.layout === "grid"
+                            ? "bg-surface-hover text-text-primary"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        <LayoutGrid className="h-3 w-3" />
+                        Grid
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onAppearanceChange({ ...appearance, layout: "list" })
+                        }
+                        className={`inline-flex items-center justify-center gap-1 rounded py-1 font-medium ${
+                          appearance.layout === "list"
+                            ? "bg-surface-hover text-text-primary"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        <List className="h-3 w-3" />
+                        List
+                      </button>
+                    </div>
+                  </div>
+
+                  {appearance.layout === "grid" ? (
+                    <div>
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                        Card Size
+                      </p>
+                      <div className="grid grid-cols-3 gap-1 rounded-lg bg-canvas p-1 text-xs">
+                        {(
+                          [
+                            { id: "sm", label: "Small" },
+                            { id: "md", label: "Medium" },
+                            { id: "lg", label: "Large" },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              onAppearanceChange({
+                                ...appearance,
+                                size: opt.id,
+                              })
+                            }
+                            className={`rounded py-1 font-medium ${
+                              appearance.size === opt.id
+                                ? "bg-surface-hover text-text-primary"
+                                : "text-text-secondary hover:text-text-primary"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          ) : null}
+
+          {/* Fields Visibility */}
+          {onVisibleFieldsChange ? (
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label="Visible card fields"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 py-1.5 text-[13px] text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-text-muted" />
+                  <span>Fields</span>
+                  <span className="font-mono text-[11px] text-accent">
+                    {visibleFieldCount}
+                  </span>
+                </button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={6}
+                  className="animate-menu-in z-50 min-w-[180px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                >
+                  {(
+                    [
+                      { key: "status", label: "Review Status" },
+                      { key: "meta", label: "Uploader & Date" },
+                      { key: "aspect", label: "Aspect Ratio Tag" },
+                    ] as const
+                  ).map(({ key, label }) => (
+                    <DropdownMenu.Item
+                      key={key}
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        onVisibleFieldsChange({
+                          ...visibleFields,
+                          [key]: !visibleFields[key],
+                        });
+                      }}
+                      className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                    >
+                      <span>{label}</span>
+                      {visibleFields[key] ? (
+                        <Check className="h-3.5 w-3.5 text-accent" />
+                      ) : null}
+                    </DropdownMenu.Item>
+                  ))}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          ) : null}
+
+          <label className="flex items-center gap-2 rounded-md border border-border-subtle bg-surface px-3 py-1.5 text-[13px] text-text-secondary">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-text-muted" />
+            <span>Sort</span>
+            <select
+              aria-label="Sort assets"
+              value={sortBy}
+              onChange={(e) =>
+                onSortChange(e.target.value as "newest" | "title" | "comments")
+              }
+              className="bg-transparent font-medium text-text-primary focus:outline-none"
+            >
+              <option value="newest" className="bg-surface">
+                Newest
+              </option>
+              <option value="title" className="bg-surface">
+                Name
+              </option>
+              <option value="comments" className="bg-surface">
+                Most Comments
+              </option>
+            </select>
+          </label>
+        </div>
       </div>
+
+      {/* Keyboard Shortcuts Dialog */}
+      <Dialog.Root open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-canvas/80 backdrop-blur-xs" />
+          <Dialog.Content className="animate-dialog-in fixed left-1/2 top-1/2 z-50 w-[92vw] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border-strong bg-sidebar p-5 shadow-2xl focus:outline-none">
+            <div className="mb-3 flex items-center justify-between">
+              <Dialog.Title className="text-sm font-semibold text-text-primary">
+                Keyboard Shortcuts
+              </Dialog.Title>
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  aria-label="Close shortcuts dialog"
+                  className="rounded-md p-1 text-text-secondary hover:bg-surface hover:text-text-primary"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </Dialog.Close>
+            </div>
+            <div className="space-y-2 text-xs">
+              {[
+                ["Space", "Play / Pause"],
+                ["← / →", "Step -1 / +1 frame (Shift: ±10f)"],
+                ["J / K / L", "Shuttle reverse / pause / forward"],
+                ["I / O", "Set Loop In / Out range"],
+                ["M", "Mute / Unmute"],
+                ["F", "Toggle Fullscreen"],
+              ].map(([key, desc]) => (
+                <div
+                  key={key}
+                  className="flex items-center justify-between rounded-md bg-surface px-3 py-1.5"
+                >
+                  <span className="text-text-secondary">{desc}</span>
+                  <kbd className="rounded bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent">
+                    {key}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </header>
   );
 }

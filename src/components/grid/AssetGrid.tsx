@@ -1,9 +1,17 @@
 "use client";
 
-import { AlertCircle, Film, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, Film, MessageSquare, RotateCcw } from "lucide-react";
 import type { MockAsset, MockFolder, ReviewStatus } from "@/lib/mock/data";
 import { formatBytes } from "@/lib/mock/data";
+import { formatAspectRatio } from "@/lib/projection";
+import { formatShortDuration } from "@/lib/timecode";
+import type {
+  GridAppearance,
+  VisibleCardFields,
+} from "@/components/shell/TopBar";
 import { AssetCard } from "./AssetCard";
+import { StatusPill } from "./StatusPill";
 
 interface AssetGridProps {
   assets: MockAsset[];
@@ -11,6 +19,9 @@ interface AssetGridProps {
   workspaceId?: string | null;
   folders?: MockFolder[];
   isDeletedView?: boolean;
+  appearance?: GridAppearance;
+  visibleFields?: VisibleCardFields;
+  onCardContextMenu?: (asset: MockAsset, pos: { x: number; y: number }) => void;
   isLoading?: boolean;
   errorMessage?: string | null;
   emptyTitle?: string;
@@ -35,6 +46,9 @@ export function AssetGrid({
   workspaceId,
   folders = [],
   isDeletedView = false,
+  appearance = { layout: "grid", size: "md" },
+  visibleFields = { status: true, meta: true, aspect: true },
+  onCardContextMenu,
   isLoading = false,
   errorMessage = null,
   emptyTitle = "No assets found",
@@ -153,33 +167,118 @@ export function AssetGrid({
         </div>
       </div>
 
-      {/* Responsive Dense Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7">
-        {assets.map((asset) => (
-          <AssetCard
-            key={asset.id}
-            asset={asset}
-            selected={selectedIds.has(asset.id)}
-            folders={folders}
-            isDeletedView={isDeletedView}
-            reviewHref={
-              workspaceId
-                ? `/review/${asset.id}?workspaceId=${workspaceId}`
-                : `/review/${asset.id}`
-            }
-            onToggleSelect={onToggleSelect}
-            onStatusChange={onStatusChange}
-            onCreateShareLink={onCreateShareLink}
-            onDownload={onDownloadAsset}
-            onDuplicate={onDuplicateAsset}
-            onRename={onRenameAsset}
-            onMoveToFolder={onMoveAsset}
-            onUploadNewVersion={onUploadNewVersion}
-            onDelete={onDeleteAsset}
-            onRestore={onRestoreAsset}
-          />
-        ))}
-      </div>
+      {/* Responsive Dense Grid OR List View */}
+      {appearance.layout === "list" ? (
+        <div className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-surface">
+          {assets.map((asset) => {
+            const active =
+              asset.versions.find((v) => v.id === asset.activeVersionId) ??
+              asset.versions[0];
+            const reviewHref = workspaceId
+              ? `/review/${asset.id}?workspaceId=${workspaceId}`
+              : `/review/${asset.id}`;
+            return (
+              <div
+                key={asset.id}
+                onContextMenu={(e) => {
+                  if (!onCardContextMenu || isDeletedView) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onCardContextMenu(asset, { x: e.clientX, y: e.clientY });
+                }}
+                className="flex items-center justify-between gap-4 px-4 py-2.5 transition-colors hover:bg-surface-hover"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded bg-media">
+                    {active?.posterUrl ? (
+                      <img
+                        src={active.posterUrl}
+                        alt={asset.title}
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <Film className="h-4 w-4 text-text-muted" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={reviewHref}
+                      className="block truncate text-[13px] font-semibold text-text-primary hover:text-accent"
+                    >
+                      {asset.title}
+                    </Link>
+                    {visibleFields.meta ? (
+                      <p className="truncate text-[12px] text-text-secondary">
+                        {asset.uploadedBy} · {asset.createdAtLabel}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-4">
+                  {active ? (
+                    <span className="font-mono text-xs text-text-secondary">
+                      {formatShortDuration(active.durationMs)}
+                    </span>
+                  ) : null}
+                  {visibleFields.aspect && active ? (
+                    <span className="hidden font-mono text-xs text-text-muted sm:inline">
+                      {formatAspectRatio(active.width, active.height)}
+                    </span>
+                  ) : null}
+                  <span className="inline-flex items-center gap-1 font-mono text-xs text-text-secondary">
+                    <MessageSquare className="h-3.5 w-3.5 text-text-muted" />
+                    {asset.commentCount}
+                  </span>
+                  {visibleFields.status ? (
+                    <StatusPill
+                      status={asset.reviewStatus}
+                      onChange={(next) => onStatusChange(asset.id, next)}
+                    />
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div
+          className={
+            appearance.size === "sm"
+              ? "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8"
+              : appearance.size === "lg"
+                ? "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                : "grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7"
+          }
+        >
+          {assets.map((asset) => (
+            <AssetCard
+              key={asset.id}
+              asset={asset}
+              selected={selectedIds.has(asset.id)}
+              folders={folders}
+              isDeletedView={isDeletedView}
+              visibleFields={visibleFields}
+              onCardContextMenu={onCardContextMenu}
+              reviewHref={
+                workspaceId
+                  ? `/review/${asset.id}?workspaceId=${workspaceId}`
+                  : `/review/${asset.id}`
+              }
+              onToggleSelect={onToggleSelect}
+              onStatusChange={onStatusChange}
+              onCreateShareLink={onCreateShareLink}
+              onDownload={onDownloadAsset}
+              onDuplicate={onDuplicateAsset}
+              onRename={onRenameAsset}
+              onMoveToFolder={onMoveAsset}
+              onUploadNewVersion={onUploadNewVersion}
+              onDelete={onDeleteAsset}
+              onRestore={onRestoreAsset}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

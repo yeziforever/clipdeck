@@ -13,6 +13,10 @@ import {
 } from "@/lib/mock/data";
 import { uploadMissingParts } from "@/lib/upload/multipart-client";
 import { captureVideoMetaAndPoster } from "@/lib/upload/poster-capture";
+import {
+  AssetContextMenu,
+  type CardContextMenuState,
+} from "@/components/grid/AssetContextMenu";
 import { AssetGrid } from "@/components/grid/AssetGrid";
 import {
   CanvasContextMenu,
@@ -25,7 +29,12 @@ import {
 } from "@/components/share/ShareLinksPanel";
 import { ShareModal } from "@/components/share/ShareModal";
 import { ProjectSidebar } from "@/components/shell/ProjectSidebar";
-import { TopBar, type ProjectSummaryOption } from "@/components/shell/TopBar";
+import {
+  TopBar,
+  type GridAppearance,
+  type ProjectSummaryOption,
+  type VisibleCardFields,
+} from "@/components/shell/TopBar";
 import {
   UploadQueueDrawer,
   type UploadQueueItem,
@@ -115,6 +124,17 @@ export default function ProjectPage() {
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(
     null
   );
+  const [cardContextMenu, setCardContextMenu] =
+    useState<CardContextMenuState | null>(null);
+  const [appearance, setAppearance] = useState<GridAppearance>({
+    layout: "grid",
+    size: "md",
+  });
+  const [visibleFields, setVisibleFields] = useState<VisibleCardFields>({
+    status: true,
+    meta: true,
+    aspect: true,
+  });
   const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
   const [versionTargetAsset, setVersionTargetAsset] =
     useState<MockAsset | null>(null);
@@ -766,7 +786,11 @@ export default function ProjectPage() {
         searchQuery={searchQuery}
         statusFilter={statusFilter}
         sortBy={sortBy}
+        appearance={appearance}
+        visibleFields={visibleFields}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+        onAppearanceChange={setAppearance}
+        onVisibleFieldsChange={setVisibleFields}
         onSelectProject={(id) => {
           if (isLiveUuid && workspaceId) {
             router.push(`/projects/${id}?workspaceId=${workspaceId}`);
@@ -840,6 +864,12 @@ export default function ProjectPage() {
             workspaceId={isLiveUuid ? workspaceId : null}
             folders={project.folders}
             isDeletedView={showDeleted}
+            appearance={appearance}
+            visibleFields={visibleFields}
+            onCardContextMenu={(asset, pos) => {
+              setContextMenu(null);
+              setCardContextMenu({ asset, x: pos.x, y: pos.y });
+            }}
             isLoading={isLoading}
             errorMessage={errorMessage}
             emptyTitle={
@@ -918,6 +948,27 @@ export default function ProjectPage() {
           }
         }}
         className="hidden"
+      />
+
+      <AssetContextMenu
+        state={cardContextMenu}
+        reviewHref={
+          cardContextMenu
+            ? isLiveUuid && workspaceId
+              ? `/review/${cardContextMenu.asset.id}?workspaceId=${workspaceId}`
+              : `/review/${cardContextMenu.asset.id}`
+            : "/"
+        }
+        onClose={() => setCardContextMenu(null)}
+        onCreateShareLink={() => setShareOpen(true)}
+        onDownload={(a) => void handleDownloadAsset(a)}
+        onUploadNewVersion={(a) => {
+          setVersionTargetAsset(a);
+          fileInputRef.current?.click();
+        }}
+        onDuplicate={handleDuplicateAsset}
+        onRename={(a) => void handleRenameAsset(a)}
+        onDelete={(id) => void handleDeleteAsset(id)}
       />
 
       <CanvasContextMenu

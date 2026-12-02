@@ -59,7 +59,7 @@ export function CanvasContextMenu({
       aria-label="Project canvas actions"
       onClick={(e) => e.stopPropagation()}
       style={{ left: `${clampedX}px`, top: `${clampedY}px` }}
-      className="fixed z-50 w-[196px] overflow-hidden rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+      className="animate-menu-in fixed z-50 w-[196px] overflow-hidden rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
     >
       <button
         type="button"

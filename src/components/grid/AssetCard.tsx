@@ -21,6 +21,7 @@ import {
 import type { MockAsset, MockFolder, ReviewStatus } from "@/lib/mock/data";
 import { formatAspectRatio } from "@/lib/projection";
 import { formatShortDuration } from "@/lib/timecode";
+import type { VisibleCardFields } from "@/components/shell/TopBar";
 import { StatusPill } from "./StatusPill";
 
 interface AssetCardProps {
@@ -29,6 +30,8 @@ interface AssetCardProps {
   reviewHref?: string;
   folders?: MockFolder[];
   isDeletedView?: boolean;
+  visibleFields?: VisibleCardFields;
+  onCardContextMenu?: (asset: MockAsset, pos: { x: number; y: number }) => void;
   onToggleSelect: (id: string) => void;
   onStatusChange: (id: string, next: ReviewStatus) => void;
   onCreateShareLink?: (asset: MockAsset) => void;
@@ -51,6 +54,8 @@ export function AssetCard({
   reviewHref,
   folders = [],
   isDeletedView = false,
+  visibleFields = { status: true, meta: true, aspect: true },
+  onCardContextMenu,
   onToggleSelect,
   onStatusChange,
   onCreateShareLink,
@@ -86,7 +91,13 @@ export function AssetCard({
 
   return (
     <article
-      className={`group flex flex-col overflow-hidden rounded-xl border bg-surface shadow-md shadow-black/40 transition-all ${
+      onContextMenu={(e) => {
+        if (!onCardContextMenu || isDeletedView) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onCardContextMenu(asset, { x: e.clientX, y: e.clientY });
+      }}
+      className={`group flex flex-col overflow-hidden rounded-xl border bg-surface shadow-md shadow-black/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/50 ${
         selected
           ? "border-accent ring-1 ring-accent"
           : "border-border-subtle hover:border-border-strong hover:bg-surface-hover"
@@ -206,9 +217,11 @@ export function AssetCard({
           >
             {asset.title}
           </Link>
-          <p className="truncate text-[12px] text-text-secondary">
-            {asset.uploadedBy} · {asset.createdAtLabel}
-          </p>
+          {visibleFields.meta ? (
+            <p className="truncate text-[12px] text-text-secondary">
+              {asset.uploadedBy} · {asset.createdAtLabel}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
@@ -221,17 +234,21 @@ export function AssetCard({
               <RotateCcw className="h-3 w-3" />
               Restore
             </button>
-          ) : (
+          ) : visibleFields.status ? (
             <StatusPill
               status={asset.reviewStatus}
               onChange={(next) => onStatusChange(asset.id, next)}
             />
+          ) : (
+            <span />
           )}
 
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[11px] text-text-muted">
-              {aspectTag}
-            </span>
+            {visibleFields.aspect ? (
+              <span className="font-mono text-[11px] text-text-muted">
+                {aspectTag}
+              </span>
+            ) : null}
 
             {!isDeletedView ? (
               <DropdownMenu.Root>

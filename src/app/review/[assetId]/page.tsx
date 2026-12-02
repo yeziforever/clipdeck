@@ -12,6 +12,7 @@ import {
   type MockComment,
   type ReviewStatus,
 } from "@/lib/mock/data";
+import { getLocalSessionAsset } from "@/lib/mock/local-session-store";
 import type { AnnotationPayload } from "@/lib/schemas/annotation";
 import { ReviewPlayer } from "@/components/player/ReviewPlayer";
 import { ShareModal } from "@/components/share/ShareModal";
@@ -185,7 +186,8 @@ export default function ReviewAssetPage() {
 
   const asset = isLiveUuid
     ? liveAsset
-    : MOCK_ASSETS.find((a) => a.id === assetId) ?? null;
+    : MOCK_ASSETS.find((a) => a.id === assetId) ??
+      getLocalSessionAsset(assetId);
 
   if (!asset || error) {
     return (

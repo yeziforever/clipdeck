@@ -11,6 +11,7 @@ import {
   type MockProject,
   type ReviewStatus,
 } from "@/lib/mock/data";
+import { saveLocalSessionAsset } from "@/lib/mock/local-session-store";
 import { uploadMissingParts } from "@/lib/upload/multipart-client";
 import { captureVideoMetaAndPoster } from "@/lib/upload/poster-capture";
 import {
@@ -461,39 +462,38 @@ export default function ProjectPage() {
           } else {
             const newId = `local_${Date.now()}`;
             const verId = `ver_${Date.now()}`;
-            setAssets((prev) => [
-              {
-                id: newId,
-                projectId: project.id,
-                folderId: selectedFolderId,
-                title: file.name,
-                reviewStatus: "needs_review",
-                activeVersionId: verId,
-                commentCount: 0,
-                uploadedBy: "You (Demo)",
-                createdAtLabel: "Just now",
-                versions: [
-                  {
-                    id: verId,
-                    versionNumber: 1,
-                    videoUrl: localVideoUrl,
-                    posterUrl: captured.posterPreviewUrl ?? "",
-                    spriteUrl: "",
-                    sizeBytes: file.size,
-                    durationMs: captured.durationMs || 3000,
-                    fpsNum: 30,
-                    fpsDen: 1,
-                    isVfr: false,
-                    dropFrame: false,
-                    width: captured.width || 1920,
-                    height: captured.height || 1080,
-                    uploadedBy: "You (Demo)",
-                    createdAt: "Just now",
-                  },
-                ],
-              },
-              ...prev,
-            ]);
+            const localAsset: MockAsset = {
+              id: newId,
+              projectId: project.id,
+              folderId: selectedFolderId,
+              title: file.name,
+              reviewStatus: "needs_review",
+              activeVersionId: verId,
+              commentCount: 0,
+              uploadedBy: "You (Demo)",
+              createdAtLabel: "Just now",
+              versions: [
+                {
+                  id: verId,
+                  versionNumber: 1,
+                  videoUrl: localVideoUrl,
+                  posterUrl: captured.posterPreviewUrl ?? "",
+                  spriteUrl: "",
+                  sizeBytes: file.size,
+                  durationMs: captured.durationMs || 3000,
+                  fpsNum: 30,
+                  fpsDen: 1,
+                  isVfr: false,
+                  dropFrame: false,
+                  width: captured.width || 1920,
+                  height: captured.height || 1080,
+                  uploadedBy: "You (Demo)",
+                  createdAt: "Just now",
+                },
+              ],
+            };
+            saveLocalSessionAsset(localAsset);
+            setAssets((prev) => [localAsset, ...prev]);
           }
           updateQueueItem(queueId, { status: "done", progressPct: 100 });
           return;

@@ -4,12 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
+  Copy,
+  Download,
+  ExternalLink,
   Film,
   FolderInput,
+  Link2,
   MessageSquare,
   MoreHorizontal,
   Pencil,
   RotateCcw,
+  Share2,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -26,6 +31,9 @@ interface AssetCardProps {
   isDeletedView?: boolean;
   onToggleSelect: (id: string) => void;
   onStatusChange: (id: string, next: ReviewStatus) => void;
+  onCreateShareLink?: (asset: MockAsset) => void;
+  onDownload?: (asset: MockAsset) => void;
+  onDuplicate?: (asset: MockAsset) => void;
   onRename?: (asset: MockAsset) => void;
   onMoveToFolder?: (assetId: string, folderId: string | null) => void;
   onUploadNewVersion?: (asset: MockAsset) => void;
@@ -45,6 +53,9 @@ export function AssetCard({
   isDeletedView = false,
   onToggleSelect,
   onStatusChange,
+  onCreateShareLink,
+  onDownload,
+  onDuplicate,
   onRename,
   onMoveToFolder,
   onUploadNewVersion,
@@ -237,17 +248,51 @@ export function AssetCard({
                   <DropdownMenu.Content
                     align="end"
                     sideOffset={4}
-                    className="z-50 min-w-[184px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                    className="z-50 min-w-[200px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
                   >
-                    {onRename ? (
+                    {onCreateShareLink ? (
                       <DropdownMenu.Item
-                        onSelect={() => onRename(asset)}
+                        onSelect={() => onCreateShareLink(asset)}
                         className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
                       >
-                        <Pencil className="h-3.5 w-3.5 text-text-secondary" />
-                        Rename
+                        <Share2 className="h-3.5 w-3.5 text-text-secondary" />
+                        Create Share Link
                       </DropdownMenu.Item>
                     ) : null}
+
+                    <DropdownMenu.Item
+                      onSelect={() => {
+                        const target = reviewHref ?? `/review/${asset.id}`;
+                        window.open(target, "_blank", "noopener,noreferrer");
+                      }}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5 text-text-secondary" />
+                      Open in New Tab
+                    </DropdownMenu.Item>
+
+                    <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+
+                    {onDownload ? (
+                      <DropdownMenu.Item
+                        onSelect={() => onDownload(asset)}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
+                      >
+                        <Download className="h-3.5 w-3.5 text-text-secondary" />
+                        Download
+                      </DropdownMenu.Item>
+                    ) : null}
+
+                    <DropdownMenu.Item
+                      onSelect={() => {
+                        const url = `${window.location.origin}${reviewHref ?? `/review/${asset.id}`}`;
+                        void navigator.clipboard?.writeText(url);
+                      }}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
+                    >
+                      <Link2 className="h-3.5 w-3.5 text-text-secondary" />
+                      Copy Clip URL
+                    </DropdownMenu.Item>
 
                     {onUploadNewVersion ? (
                       <DropdownMenu.Item
@@ -258,6 +303,8 @@ export function AssetCard({
                         Upload New Version
                       </DropdownMenu.Item>
                     ) : null}
+
+                    <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
 
                     {onMoveToFolder && folders.length > 0 ? (
                       <DropdownMenu.Sub>
@@ -287,6 +334,26 @@ export function AssetCard({
                       </DropdownMenu.Sub>
                     ) : null}
 
+                    {onDuplicate ? (
+                      <DropdownMenu.Item
+                        onSelect={() => onDuplicate(asset)}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
+                      >
+                        <Copy className="h-3.5 w-3.5 text-text-secondary" />
+                        Duplicate
+                      </DropdownMenu.Item>
+                    ) : null}
+
+                    {onRename ? (
+                      <DropdownMenu.Item
+                        onSelect={() => onRename(asset)}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
+                      >
+                        <Pencil className="h-3.5 w-3.5 text-text-secondary" />
+                        Rename
+                      </DropdownMenu.Item>
+                    ) : null}
+
                     {onDelete ? (
                       <>
                         <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
@@ -295,7 +362,7 @@ export function AssetCard({
                           className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-danger-fg outline-none hover:bg-danger-bg focus:bg-danger-bg"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          Move to Trash
+                          Delete
                         </DropdownMenu.Item>
                       </>
                     ) : null}

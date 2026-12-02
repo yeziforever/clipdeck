@@ -518,6 +518,50 @@ export default function ProjectPage() {
     }
   };
 
+  const handleDownloadAsset = async (asset: MockAsset) => {
+    const active =
+      asset.versions.find((v) => v.id === asset.activeVersionId) ??
+      asset.versions[0];
+    if (!active) return;
+
+    if (isLiveUuid && workspaceId) {
+      const res = await fetch("/api/media/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          assetVersionId: active.id,
+          kind: "download",
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { url: string };
+        window.open(data.url, "_blank", "noopener,noreferrer");
+      }
+      return;
+    }
+
+    if (active.videoUrl) {
+      const link = document.createElement("a");
+      link.href = active.videoUrl;
+      link.download = asset.title;
+      link.click();
+    }
+  };
+
+  const handleDuplicateAsset = (asset: MockAsset) => {
+    const copyId = `copy_${Date.now()}`;
+    setAssets((prev) => [
+      {
+        ...asset,
+        id: copyId,
+        title: `${asset.title} (Copy)`,
+        createdAtLabel: "Just now",
+      },
+      ...prev,
+    ]);
+  };
+
   const handleRenameAsset = async (asset: MockAsset) => {
     const nextTitle = window.prompt("Rename clip", asset.title)?.trim();
     if (!nextTitle || nextTitle === asset.title) return;
@@ -725,6 +769,9 @@ export default function ProjectPage() {
             onToggleSelect={handleToggleSelect}
             onToggleSelectAll={handleToggleSelectAll}
             onStatusChange={(id, next) => void handleStatusChange(id, next)}
+            onCreateShareLink={() => setShareOpen(true)}
+            onDownloadAsset={(a) => void handleDownloadAsset(a)}
+            onDuplicateAsset={handleDuplicateAsset}
             onRenameAsset={(a) => void handleRenameAsset(a)}
             onMoveAsset={(id, fId) => void handleMoveAsset(id, fId)}
             onUploadNewVersion={(a) => {

@@ -18,6 +18,9 @@ interface AssetGridProps {
   onToggleSelect: (id: string) => void;
   onToggleSelectAll: () => void;
   onStatusChange: (id: string, next: ReviewStatus) => void;
+  onCreateShareLink?: (asset: MockAsset) => void;
+  onDownloadAsset?: (asset: MockAsset) => void;
+  onDuplicateAsset?: (asset: MockAsset) => void;
   onRenameAsset?: (asset: MockAsset) => void;
   onMoveAsset?: (assetId: string, folderId: string | null) => void;
   onUploadNewVersion?: (asset: MockAsset) => void;
@@ -39,6 +42,9 @@ export function AssetGrid({
   onToggleSelect,
   onToggleSelectAll,
   onStatusChange,
+  onCreateShareLink,
+  onDownloadAsset,
+  onDuplicateAsset,
   onRenameAsset,
   onMoveAsset,
   onUploadNewVersion,
@@ -163,6 +169,9 @@ export function AssetGrid({
             }
             onToggleSelect={onToggleSelect}
             onStatusChange={onStatusChange}
+            onCreateShareLink={onCreateShareLink}
+            onDownload={onDownloadAsset}
+            onDuplicate={onDuplicateAsset}
             onRename={onRenameAsset}
             onMoveToFolder={onMoveAsset}
             onUploadNewVersion={onUploadNewVersion}

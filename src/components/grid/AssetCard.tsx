@@ -27,6 +27,7 @@ import { StatusPill } from "./StatusPill";
 interface AssetCardProps {
   asset: MockAsset;
   selected: boolean;
+  isDeleting?: boolean;
   reviewHref?: string;
   folders?: MockFolder[];
   isDeletedView?: boolean;
@@ -50,6 +51,7 @@ const DEFAULT_SPRITE_ROWS = 2;
 export function AssetCard({
   asset,
   selected,
+  isDeleting = false,
   reviewHref,
   folders = [],
   isDeletedView = false,
@@ -101,7 +103,11 @@ export function AssetCard({
         e.stopPropagation();
         onCardContextMenu(asset, { x: e.clientX, y: e.clientY });
       }}
-      className={`group flex flex-col overflow-hidden rounded-xl border bg-surface shadow-md shadow-black/40 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/50 ${
+      className={`group flex flex-col overflow-hidden rounded-xl border bg-surface shadow-md shadow-black/40 transition-all duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        isDeleting
+          ? "pointer-events-none scale-90 -translate-y-2 opacity-0"
+          : "animate-card-in hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/50"
+      } ${
         selected
           ? "border-accent ring-1 ring-accent"
           : "border-border-subtle hover:border-border-strong hover:bg-surface-hover"

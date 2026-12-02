@@ -124,6 +124,7 @@ export default function ProjectPage() {
     "newest"
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
   const [shareOpen, setShareOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
@@ -725,19 +726,64 @@ export default function ProjectPage() {
     }
   };
 
-  const handleDeleteAsset = async (assetId: string) => {
-    const target = assets.find((a) => a.id === assetId);
-    setAssets((prev) => prev.filter((a) => a.id !== assetId));
-    if (!isLiveUuid && target) {
-      setDeletedDemoAssets((prev) => [target, ...prev]);
+  const handleBulkDeleteAssets = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    const idSet = new Set(ids);
+
+    // Trigger smooth 240ms shrink + fade exit animation before removing from DOM
+    setDeletingIds((prev) => new Set([...prev, ...ids]));
+    await new Promise((resolve) => window.setTimeout(resolve, 240));
+
+    const targets = assets.filter((a) => idSet.has(a.id));
+    setAssets((prev) => prev.filter((a) => !idSet.has(a.id)));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+    setDeletingIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+
+    if (!isLiveUuid) {
+      if (targets.length > 0) {
+        setDeletedDemoAssets((prev) => [...targets, ...prev]);
+      }
       return;
     }
-    if (isLiveUuid && workspaceId) {
-      await fetch(
-        `/api/assets/${assetId}?workspaceId=${encodeURIComponent(workspaceId)}`,
-        { method: "DELETE" }
+
+    if (workspaceId) {
+      await Promise.all(
+        ids.map((id) =>
+          fetch(
+            `/api/assets/${id}?workspaceId=${encodeURIComponent(workspaceId)}`,
+            { method: "DELETE" }
+          )
+        )
       );
     }
+  };
+
+  const handleDeleteAsset = async (assetId: string) => {
+    await handleBulkDeleteAssets([assetId]);
+  };
+
+  const handleBulkRestoreAssets = async (ids: string[]) => {
+    if (ids.length === 0) return;
+    for (const id of ids) {
+      await handleRestoreAsset(id);
+    }
+    setSelectedIds(new Set());
+  };
+
+  const handleBulkStatusChange = async (ids: string[], next: ReviewStatus) => {
+    if (ids.length === 0) return;
+    for (const id of ids) {
+      await handleStatusChange(id, next);
+    }
+    setSelectedIds(new Set());
   };
 
   const handleRestoreAsset = async (assetId: string) => {
@@ -988,6 +1034,7 @@ export default function ProjectPage() {
             assets={filteredAssets}
             uploadingItems={uploadQueue}
             selectedIds={selectedIds}
+            deletingIds={deletingIds}
             workspaceId={isLiveUuid ? workspaceId : null}
             folders={project.folders}
             isDeletedView={showDeleted}
@@ -1015,7 +1062,14 @@ export default function ProjectPage() {
             }
             onToggleSelect={handleToggleSelect}
             onToggleSelectAll={handleToggleSelectAll}
+            onClearSelection={() => setSelectedIds(new Set())}
             onStatusChange={(id, next) => void handleStatusChange(id, next)}
+            onBulkStatusChange={(ids, next) =>
+              void handleBulkStatusChange(ids, next)
+            }
+            onBulkShare={() => setShareOpen(true)}
+            onBulkDelete={(ids) => void handleBulkDeleteAssets(ids)}
+            onBulkRestore={(ids) => void handleBulkRestoreAssets(ids)}
             onCreateShareLink={() => setShareOpen(true)}
             onDownloadAsset={(a) => void handleDownloadAsset(a)}
             onDuplicateAsset={handleDuplicateAsset}

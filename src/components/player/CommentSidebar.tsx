@@ -512,7 +512,7 @@ export function CommentSidebar({
                   <div
                     key={comment.id}
                     onClick={() => onSelectComment(comment)}
-                    className={`group/card cursor-pointer rounded-xl border p-3.5 transition-all duration-150 ${
+                    className={`animate-card-in group/card cursor-pointer rounded-xl border p-3.5 transition-all duration-150 ${
                       isActive
                         ? "border-border-strong bg-surface-hover shadow-sm"
                         : "border-transparent bg-surface/65 hover:border-border-subtle hover:bg-surface"

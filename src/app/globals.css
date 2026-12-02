@@ -192,6 +192,28 @@ body {
   }
 }
 
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes barIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animate-menu-in {
   animation: menuIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -217,6 +239,14 @@ body {
   animation: drawerIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.animate-card-in {
+  animation: cardIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-bar-in {
+  animation: barIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-menu-in,
   .animate-menu-in[data-state="closed"],
@@ -224,7 +254,9 @@ body {
   .animate-dialog-in[data-state="closed"],
   .animate-overlay-in,
   .animate-overlay-in[data-state="closed"],
-  .animate-drawer-in {
+  .animate-drawer-in,
+  .animate-card-in,
+  .animate-bar-in {
     animation: none;
   }
 }

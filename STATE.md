@@ -1,6 +1,7 @@
 # ClipDeck — Repository State
 
 **Current Phase:** Phase 4 (Share Links, Brute-Force Protection, Daily Cleanup Cron, Observability & V1 Launch) — Complete, awaiting `APPROVED: Phase 4`
+**Design System:** Studio Slate + Cobalt (`src/app/globals.css` — canvas `#16181f`, sidebar `#1d202a`, surface `#242836`, media well `#0b0d12`, Cobalt CTA `#2563eb` / `#ffffff`, Sky-Ice accent `#38bdf8`)
 **Schema Version:** `0000_superb_jackpot` (14 PostgreSQL tables, Drizzle `pg-core`)
 **Last Updated:** 2026-12-02
 

@@ -1,47 +1,47 @@
 @import "tailwindcss";
 
 :root {
-  /* ClipDeck — Pro Monochrome + Ice (3-Level Studio Depth Separation) */
-  --bg-canvas: #0e0f12;
-  --bg-rail: #111216;
-  --bg-sidebar: #14151a;
-  --bg-surface: #1c1e24;
-  --bg-surface-hover: #242730;
-  --bg-media: #050507;
+  /* ClipDeck — Elevated Studio Slate + Cobalt (Bright, Crisp & High-Contrast) */
+  --bg-canvas: #16181f;
+  --bg-rail: #191c24;
+  --bg-sidebar: #1d202a;
+  --bg-surface: #242836;
+  --bg-surface-hover: #2d3244;
+  --bg-media: #0b0d12;
 
-  /* Crisp Architectural Hairlines */
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  /* Crisp Structural Borders */
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.19);
 
-  /* Typography */
-  --text-primary: #fafafa;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
+  /* High-Legibility Typography */
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
 
-  /* Crisp Off-White Primary CTAs (Zero Neon) */
-  --cta-bg: #fafafa;
-  --cta-hover: #e4e4e7;
-  --cta-ink: #09090b;
+  /* Studio Cobalt Primary CTAs (Replaces stark white buttons) */
+  --cta-bg: #2563eb;
+  --cta-hover: #3b82f6;
+  --cta-ink: #ffffff;
 
-  /* Restrained Steel-Ice Accent (Playhead, Timecodes, Active Selection Only) */
-  --accent-primary: #60a5fa;
-  --accent-hover: #93c5fd;
-  --accent-soft: rgba(96, 165, 250, 0.13);
-  --accent-ink: #09090b;
+  /* Bright Sky-Ice Accent (Playhead, Active Timecode, Active Deck Selection) */
+  --accent-primary: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-ink: #0b0d12;
 
-  /* Desaturated Studio Status Pills */
-  --status-needs-review-bg: rgba(161, 161, 170, 0.12);
-  --status-needs-review-fg: #d4d4d8;
-  --status-in-progress-bg: rgba(251, 191, 36, 0.12);
+  /* Crisp Semantic Status Pills */
+  --status-needs-review-bg: rgba(148, 163, 184, 0.22);
+  --status-needs-review-fg: #f1f5f9;
+  --status-in-progress-bg: rgba(245, 158, 11, 0.22);
   --status-in-progress-fg: #fde68a;
-  --status-revisions-bg: rgba(251, 113, 133, 0.13);
+  --status-revisions-bg: rgba(244, 63, 94, 0.22);
   --status-revisions-fg: #fecdd3;
-  --status-approved-bg: rgba(52, 211, 153, 0.13);
+  --status-approved-bg: rgba(16, 185, 129, 0.22);
   --status-approved-fg: #a7f3d0;
 
   /* Feedback */
-  --danger-bg: rgba(239, 68, 68, 0.14);
-  --danger-fg: #fca5a5;
+  --danger-bg: rgba(239, 68, 68, 0.2);
+  --danger-fg: #fecaca;
 }
 
 @theme inline {

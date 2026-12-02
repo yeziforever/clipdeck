@@ -14,8 +14,9 @@
  *   4. Exact rational FPS, duration, VFR/DF metadata JSON from ffprobe
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { uploadMissingParts } from "../src/lib/upload/multipart-client";
 
 interface FfprobeStream {
   codec_type?: string;
@@ -213,19 +214,140 @@ export function runLocalIngest(inputPath: string, outDir: string): IngestMetadat
   return metadata;
 }
 
+async function uploadIngestedProxy(params: {
+  meta: IngestMetadata;
+  apiBaseUrl: string;
+  workspaceId: string;
+  projectId: string;
+  cookieHeader: string;
+}) {
+  const { meta, apiBaseUrl, workspaceId, projectId, cookieHeader } = params;
+  const proxyBuf = readFileSync(meta.proxyPath);
+  const title = path.basename(meta.sourceFile);
+
+  const initRes = await fetch(`${apiBaseUrl}/api/uploads/init`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: cookieHeader,
+    },
+    body: JSON.stringify({
+      workspaceId,
+      projectId,
+      title,
+      contentType: "video/mp4",
+      declaredSizeBytes: proxyBuf.byteLength,
+    }),
+  });
+  if (!initRes.ok) {
+    throw new Error(`Upload init failed (${initRes.status}): ${await initRes.text()}`);
+  }
+  const initData = (await initRes.json()) as {
+    versionId: string;
+    uploadId: string;
+    storageKey: string;
+    partSize: number;
+  };
+
+  const completedParts = await uploadMissingParts({
+    fileSize: proxyBuf.byteLength,
+    readSlice: (s, e) => proxyBuf.subarray(s, e),
+    state: {
+      versionId: initData.versionId,
+      uploadId: initData.uploadId,
+      storageKey: initData.storageKey,
+      partSize: initData.partSize,
+      completedParts: [],
+    },
+    transport: {
+      signParts: async (versionId, partNumbers) => {
+        const res = await fetch(`${apiBaseUrl}/api/uploads/${versionId}/parts`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Cookie: cookieHeader,
+          },
+          body: JSON.stringify({ workspaceId, partNumbers }),
+        });
+        if (!res.ok) throw new Error(`Part sign failed (${res.status})`);
+        const data = (await res.json()) as { urls: Record<number, string> };
+        return data.urls;
+      },
+      uploadPart: async (url, chunk) => {
+        const res = await fetch(url, {
+          method: "PUT",
+          body: new Uint8Array(chunk as Uint8Array),
+        });
+        if (!res.ok) throw new Error(`Part PUT failed (${res.status})`);
+        const etag = res.headers.get("etag") ?? res.headers.get("ETag");
+        if (!etag) throw new Error("Missing ETag header in part PUT response");
+        return etag;
+      },
+    },
+  });
+
+  const completeRes = await fetch(
+    `${apiBaseUrl}/api/uploads/${initData.versionId}/complete`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookieHeader,
+      },
+      body: JSON.stringify({
+        workspaceId,
+        parts: completedParts,
+        durationMs: meta.durationMs,
+        fpsNum: meta.fpsNum,
+        fpsDen: meta.fpsDen,
+        isVfr: meta.isVfr,
+        dropFrame: meta.dropFrame,
+        width: meta.width,
+        height: meta.height,
+      }),
+    }
+  );
+  if (!completeRes.ok) {
+    throw new Error(
+      `Upload complete failed (${completeRes.status}): ${await completeRes.text()}`
+    );
+  }
+  return completeRes.json();
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2);
   const input = args.find((a) => !a.startsWith("--"));
   if (!input) {
-    console.error("Usage: npx tsx scripts/review-ingest.ts <video-file> [--out <dir>]");
+    console.error(
+      "Usage: npx tsx scripts/review-ingest.ts <video-file> [--out <dir>] [--upload --api <url> --workspace <id> --project <id> --cookie <cookie>]"
+    );
     process.exit(1);
   }
-  const outIdx = args.indexOf("--out");
+  const flag = (name: string) => {
+    const idx = args.indexOf(name);
+    return idx >= 0 && args[idx + 1] ? args[idx + 1]! : null;
+  };
   const outDir =
-    outIdx >= 0 && args[outIdx + 1]
-      ? args[outIdx + 1]!
-      : path.join(path.dirname(path.resolve(input)), ".clipdeck-ingest");
+    flag("--out") ?? path.join(path.dirname(path.resolve(input)), ".clipdeck-ingest");
 
   const meta = runLocalIngest(input, outDir);
-  console.log(JSON.stringify(meta, null, 2));
+  if (args.includes("--upload")) {
+    const apiBaseUrl = flag("--api") ?? "http://localhost:3000";
+    const workspaceId = flag("--workspace");
+    const projectId = flag("--project");
+    const cookieHeader = flag("--cookie") ?? "";
+    if (!workspaceId || !projectId) {
+      console.error("--upload requires --workspace <id> and --project <id>");
+      process.exit(1);
+    }
+    uploadIngestedProxy({ meta, apiBaseUrl, workspaceId, projectId, cookieHeader })
+      .then((res) => console.log(JSON.stringify({ meta, uploaded: res }, null, 2)))
+      .catch((err) => {
+        console.error(err);
+        process.exit(1);
+      });
+  } else {
+    console.log(JSON.stringify(meta, null, 2));
+  }
 }

@@ -1,6 +1,6 @@
 # ClipDeck — Repository State
 
-**Current Phase:** Phase 2 (Upload Pipeline, Local HTTP Range 206 & Local FFmpeg Ingest CLI) — Complete, awaiting `APPROVED: Phase 2`
+**Current Phase:** Phase 3 (Assets, Signed Media, Live Comments/Annotations, URL Recovery, Polling & CLI Upload) — Complete, awaiting `APPROVED: Phase 3`
 **Schema Version:** `0000_superb_jackpot` (14 PostgreSQL tables, Drizzle `pg-core`)
 **Last Updated:** 2026-12-02
 
@@ -9,23 +9,22 @@
 ## Implemented Routes
 - **UI (Phase 0):** `/`, `/projects/[projectId]`, `/review/[assetId]`, `/s/[token]`
 - **Auth & Core API (Phase 1):** `/api/auth/[...all]`, `/api/workspaces`, `/api/projects`, `/api/projects/[projectId]/folders`, `/api/health`
-- **Upload & Local Media API (Phase 2):**
-  - `POST /api/uploads/init` — Quota pre-check, asset/version creation, multipart init (`partSize: 16 MiB`)
-  - `POST /api/uploads/[versionId]/parts` — On-demand part signing (max 10/call, 15-min TTL)
-  - `POST /api/uploads/[versionId]/complete` — Complete multipart, verify actual bytes via `HeadObject`, atomic quota update, mark `ready`
-  - `POST /api/uploads/[versionId]/abort` — Abort multipart & mark `failed`
-  - `PUT /api/local-storage/part` — HMAC-verified dev chunk upload returning `ETag`
-  - `GET /api/local-storage/object` — HMAC-verified dev streaming with full HTTP `Range` (`206 Partial Content`)
+- **Upload & Local Media API (Phase 2):** `/api/uploads/init`, `/api/uploads/[versionId]/parts`, `/complete`, `/abort`, `/api/local-storage/part`, `/api/local-storage/object`
+- **Review, Media Sign & Comments API (Phase 3):**
+  - `GET /api/projects/[projectId]/assets` — Filtered project grid with 2h-floored poster/sprite signed URLs & comment counts
+  - `PATCH/DELETE /api/assets/[assetId]` & `POST /api/assets/[assetId]/restore` — Status/metadata update & soft-delete/restore
+  - `POST /api/media/sign` — RBAC or `share_session` verified 60-min video / 2h-floored poster & sprite signing
+  - `GET/POST /api/versions/[versionId]/comments` — Threaded comments + Zod SVG annotations + `updatedSince` polling + `20/10m` guest rate limit
+  - `PATCH/DELETE /api/comments/[commentId]` — Resolve, edit, soft-delete
 
 ---
 
-## Key Files Added in Phase 2
-- `src/lib/schemas/upload.ts`, `src/lib/media/mp4-probe.ts`, `src/lib/upload/multipart-client.ts`, `src/lib/upload/service.ts`
-- `scripts/review-ingest.ts` — Local FFmpeg + `ffprobe` CLI producing CFR `faststart` native-aspect proxies + aspect-matched posters + `10×2` WebP sprites
-- Tests: `src/lib/__tests__/mp4-probe.test.ts`, `src/db/__tests__/upload-pipeline.integration.test.ts`
+## Key Files Added in Phase 3
+- `src/lib/review/service.ts`, `src/lib/auth/share-session.ts`, `src/lib/player/url-recovery.ts`, `src/components/hooks/useCommentPolling.ts`
+- `scripts/review-ingest.ts` (`--upload` flag wired to 16 MiB multipart `/api/uploads/*`)
+- Tests: `src/lib/__tests__/url-recovery.test.ts`, `src/db/__tests__/review-comments.integration.test.ts`
 
 ---
 
 ## Pending Work
-- **Phase 3:** Wire real API/DB to Review Player, `/api/media/sign`, `/api/versions/[id]/comments`, 60-min presigned URL auto-refresh, 15s visibility-aware polling, Playwright E2E suite.
-- **Phase 4:** Version stacking persistence, `SHA-256` share links + guest rate limits, 30-day `Recently Deleted` GC cron, Sentry/Pino, production deploy.
+- **Phase 4:** Share Link creation/revocation/password-verify endpoints (`/api/projects/[id]/share-links`, `/api/share-links/[id]`, `/api/share/[token]`, `/api/share/[token]/verify`), `/api/cron/cleanup` (abort >24h stale multipart uploads & purge >30d soft-deleted S3 objects), structured Pino JSON logging + Sentry hook, and final production build & DoD verification.

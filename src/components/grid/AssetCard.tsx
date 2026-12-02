@@ -10,7 +10,7 @@ import {
   Film,
   FolderInput,
   Link2,
-  MessageSquare,
+  MessageCircleMore,
   MoreHorizontal,
   Pencil,
   RotateCcw,
@@ -107,9 +107,9 @@ export function AssetCard({
           : "border-border-subtle hover:border-border-strong hover:bg-surface-hover"
       }`}
     >
-      {/* 4:3 Balanced Cinema Frame (~60% media / ~40% metadata & controls) */}
+      {/* Tall 1:1 Studio Media Frame */}
       <div
-        className="relative aspect-[4/3] w-full overflow-hidden border-b border-border-subtle bg-media"
+        className="relative aspect-square w-full overflow-hidden border-b border-border-subtle bg-media"
         onMouseEnter={() => {
           if (!spriteLoaded && activeVersion.spriteUrl) {
             setSpriteLoaded(true);
@@ -231,28 +231,32 @@ export function AssetCard({
         </label>
 
         {/* Top-right technical tag (aspect + version) */}
-        <span className="pointer-events-none absolute right-2 top-2 rounded bg-canvas/80 px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-secondary backdrop-blur-xs">
+        <span className="pointer-events-none absolute right-2 top-2 rounded bg-canvas/80 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-text-secondary backdrop-blur-xs">
           {aspectTag}
           {activeVersion.versionNumber > 1
             ? ` · v${activeVersion.versionNumber}`
             : ""}
         </span>
 
-        {/* Bottom-left combined duration + comments pill */}
-        <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1.5">
-          <span className="rounded bg-canvas/85 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-text-primary backdrop-blur-xs">
+        {/* Bottom-left comment badge (Frame.io-style speech bubble) */}
+        {asset.commentCount > 0 ? (
+          <div className="pointer-events-none absolute bottom-2 left-2">
+            <span className="inline-flex items-center gap-1 rounded-md bg-canvas/85 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-text-primary backdrop-blur-xs">
+              <MessageCircleMore className="h-3.5 w-3.5 text-text-primary" />
+              {asset.commentCount}
+            </span>
+          </div>
+        ) : null}
+
+        {/* Bottom-right duration pill */}
+        <div className="pointer-events-none absolute bottom-2 right-2">
+          <span className="rounded-md bg-canvas/85 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-text-primary backdrop-blur-xs">
             {scrubFraction !== null
               ? formatShortDuration(
                   Math.round(scrubFraction * activeVersion.durationMs)
                 )
               : formatShortDuration(activeVersion.durationMs)}
           </span>
-          {asset.commentCount > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded bg-canvas/85 px-1.5 py-0.5 font-mono text-[10px] text-accent backdrop-blur-xs">
-              <MessageSquare className="h-2.5 w-2.5" />
-              {asset.commentCount}
-            </span>
-          ) : null}
         </div>
 
         {/* Amber hover-scrub indicator */}
@@ -304,7 +308,7 @@ export function AssetCard({
 
           <div className="flex items-center gap-1.5">
             {visibleFields.aspect ? (
-              <span className="font-mono text-[11px] text-text-muted">
+              <span className="text-[12px] tabular-nums text-text-muted">
                 {aspectTag}
               </span>
             ) : null}

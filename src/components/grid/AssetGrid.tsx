@@ -102,7 +102,7 @@ export function AssetGrid({
               key={idx}
               className="overflow-hidden rounded-lg border border-border-subtle bg-surface"
             >
-              <div className="aspect-[4/3] animate-pulse bg-surface-hover" />
+              <div className="aspect-square animate-pulse bg-surface-hover" />
               <div className="space-y-2 p-2.5">
                 <div className="h-3.5 w-3/4 animate-pulse rounded bg-surface-hover" />
                 <div className="h-3 w-1/2 animate-pulse rounded bg-surface-hover" />
@@ -154,7 +154,7 @@ export function AssetGrid({
               aria-label="Select all assets"
               className="h-3.5 w-3.5 rounded border-border-strong bg-surface accent-accent"
             />
-            <span className="font-mono tabular-nums">
+            <span className="font-medium tabular-nums">
               {assets.length} {assets.length === 1 ? "Asset" : "Assets"} •{" "}
               {formatBytes(totalBytes)}
             </span>
@@ -217,7 +217,7 @@ export function AssetGrid({
 
                 <div className="flex shrink-0 items-center gap-4">
                   {active ? (
-                    <span className="font-mono text-xs text-text-secondary">
+                    <span className="text-xs tabular-nums text-text-secondary">
                       {formatShortDuration(active.durationMs)}
                     </span>
                   ) : null}

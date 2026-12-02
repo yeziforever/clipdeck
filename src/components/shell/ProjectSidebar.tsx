@@ -124,7 +124,7 @@ export function ProjectSidebar({
               <Link2 className="h-4 w-4 shrink-0 text-accent" />
               <span className="truncate">All Share Links</span>
             </span>
-            <span className="font-mono text-[12px] text-text-muted">
+            <span className="text-[12px] tabular-nums text-text-muted">
               {shareLinkCount}
             </span>
           </button>
@@ -143,7 +143,7 @@ export function ProjectSidebar({
       <div className="border-t border-border-subtle px-4 py-3.5">
         <div className="mb-2 flex items-center justify-between text-[12px]">
           <span className="text-text-secondary">Proxy Quota</span>
-          <span className="font-mono text-text-primary">0.84 / 10 GB</span>
+          <span className="font-medium tabular-nums text-text-primary">0.84 / 10 GB</span>
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
           <div className="h-full w-[8.4%] rounded-full bg-accent" />

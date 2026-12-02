@@ -243,7 +243,7 @@ export function CommentSidebar({
                 className="flex items-center justify-between px-3.5 py-3"
               >
                 <span className="text-text-secondary">{label}</span>
-                <span className="font-mono text-xs font-medium text-text-primary">
+                <span className="text-xs font-medium tabular-nums text-text-primary">
                   {val}
                 </span>
               </div>
@@ -366,7 +366,7 @@ export function CommentSidebar({
                         onClick={() => onSelectComment(comment)}
                         className="flex min-w-0 items-center gap-2.5 text-left"
                       >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cta/20 font-mono text-[11px] font-bold text-accent">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cta/20 text-[11px] font-bold text-accent">
                           {comment.authorInitials}
                         </span>
                         <div className="min-w-0">
@@ -387,7 +387,7 @@ export function CommentSidebar({
                       </button>
 
                       <div className="flex shrink-0 items-center gap-2">
-                        <span className="font-mono text-xs text-text-muted">
+                        <span className="text-xs tabular-nums text-text-muted">
                           #{idx + 1}
                         </span>
                         {!guestMode ? (
@@ -422,7 +422,7 @@ export function CommentSidebar({
                         <button
                           type="button"
                           onClick={() => onSelectComment(comment)}
-                          className="rounded bg-accent-soft px-2 py-0.5 font-mono text-xs font-semibold text-accent transition-opacity hover:opacity-85"
+                          className="rounded bg-accent-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-accent transition-opacity hover:opacity-85"
                         >
                           {tcLabel}
                         </button>
@@ -487,7 +487,7 @@ export function CommentSidebar({
             onSubmit={handleSubmit}
             className="shrink-0 border-t border-border-subtle bg-sidebar p-3.5"
           >
-            <div className="rounded-xl border border-border-subtle bg-surface p-3 transition-colors focus-within:border-accent/70">
+            <div className="rounded-xl border border-border-subtle bg-surface p-3.5 transition-colors focus-within:border-accent/70">
               {replyTo ? (
                 <div className="mb-2 flex items-center justify-between rounded-md bg-canvas px-2.5 py-1.5 text-xs text-text-secondary">
                   <span className="truncate">
@@ -506,8 +506,8 @@ export function CommentSidebar({
                   </button>
                 </div>
               ) : (
-                <div className="mb-2 flex items-center justify-between text-xs">
-                  <span className="rounded bg-accent-soft px-2 py-0.5 font-mono text-xs font-semibold text-accent">
+                <div className="mb-2.5 flex items-center justify-between text-xs">
+                  <span className="rounded bg-accent-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-accent">
                     {currentTcLabel}
                   </span>
                   {draftShapes.length > 0 ? (
@@ -527,7 +527,7 @@ export function CommentSidebar({
               )}
 
               <textarea
-                rows={3}
+                rows={4}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 onKeyDown={(e) => {
@@ -540,7 +540,7 @@ export function CommentSidebar({
                   replyTo ? "Write a reply..." : "Leave your comment..."
                 }
                 aria-label="Comment text"
-                className="w-full resize-none bg-transparent text-sm leading-relaxed text-text-primary placeholder:text-text-muted focus:outline-none"
+                className="min-h-[92px] w-full resize-none bg-transparent text-sm leading-relaxed text-text-primary placeholder:text-text-muted focus:outline-none"
               />
 
               {formError ? (

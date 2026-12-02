@@ -513,7 +513,7 @@ export function ReviewPlayer({
               setActiveCommentId(null);
               setDraftShapes([]);
             }}
-            className="rounded-md border border-border-subtle bg-surface px-2.5 py-1 font-mono text-xs font-medium text-text-primary focus:border-accent focus:outline-none"
+            className="rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium tabular-nums text-text-primary focus:border-accent focus:outline-none"
           >
             {asset.versions.map((v) => (
               <option key={v.id} value={v.id} className="bg-surface">
@@ -788,7 +788,7 @@ export function ReviewPlayer({
                     setPlaybackRate(rate);
                     if (videoRef.current) videoRef.current.playbackRate = rate;
                   }}
-                  className="h-7 rounded-md bg-transparent px-1.5 font-mono text-[11px] font-medium text-text-secondary transition-colors hover:bg-surface hover:text-text-primary focus:outline-none"
+                  className="h-7 rounded-md bg-transparent px-1.5 text-xs font-medium tabular-nums text-text-secondary transition-colors hover:bg-surface hover:text-text-primary focus:outline-none"
                 >
                   {SPEED_OPTIONS.map((r) => (
                     <option key={r} value={r} className="bg-surface">
@@ -827,7 +827,7 @@ export function ReviewPlayer({
                   type="button"
                   onClick={cycleDisplayMode}
                   title="Click to toggle SMPTE / Frames / Seconds"
-                  className="rounded-md px-2.5 py-1 font-mono text-[13px] font-medium tabular-nums text-text-primary transition-colors hover:bg-surface"
+                  className="rounded-md px-2.5 py-1 text-[13px] font-medium tabular-nums text-text-primary transition-colors hover:bg-surface"
                 >
                   {formattedCurrentTime}
                   <span className="ml-1.5 hidden text-xs text-text-muted sm:inline">

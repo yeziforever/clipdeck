@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Clapperboard, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { BRAND } from "@/lib/brand";
+import { ClipDeckLogo } from "@/components/shell/ClipDeckLogo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -103,9 +104,7 @@ export default function LoginPage() {
     <main className="auth-ambient-bg flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm rounded-xl border border-border-strong bg-sidebar p-6 shadow-2xl">
         <div className="mb-5 flex items-center gap-2.5">
-          <div className="brand-gradient-tile flex h-9 w-9 items-center justify-center rounded-lg text-cta-ink">
-            <Clapperboard className="h-4 w-4" />
-          </div>
+          <ClipDeckLogo size="md" />
           <div>
             <h1 className="text-sm font-bold tracking-tight text-text-primary">
               {BRAND.name}

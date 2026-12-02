@@ -953,6 +953,7 @@ export default function ProjectPage() {
             setShowShareLinks(true);
           }}
           onOpenShareModal={() => setShareOpen(true)}
+          onCreateFolder={() => setNewFolderOpen(true)}
         />
 
         <main

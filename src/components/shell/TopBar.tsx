@@ -9,7 +9,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Clapperboard,
   FolderPlus,
   HelpCircle,
   LayoutGrid,
@@ -25,6 +24,7 @@ import {
 } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import type { ReviewStatus } from "@/lib/mock/data";
+import { ClipDeckLogo } from "./ClipDeckLogo";
 import type { ActivityNotification } from "./GlobalIconRail";
 
 export interface ProjectSummaryOption {
@@ -124,9 +124,7 @@ export function TopBar({
             href="/projects/mythos-feedback"
             className="flex items-center gap-2 rounded-md pr-1 text-text-primary transition-opacity hover:opacity-90"
           >
-            <span className="brand-gradient-tile flex h-8 w-8 items-center justify-center rounded-md text-cta-ink">
-              <Clapperboard className="h-4 w-4" />
-            </span>
+            <ClipDeckLogo />
             <span className="text-[14px] font-bold tracking-tight">
               {BRAND.name}
             </span>

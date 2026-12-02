@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Film, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+import { ClipDeckLogo } from "@/components/shell/ClipDeckLogo";
 
 interface PasswordGateProps {
   projectName: string;
@@ -38,9 +39,7 @@ export function PasswordGate({
     <main className="auth-ambient-bg flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm rounded-xl border border-border-strong bg-sidebar p-6 shadow-2xl">
         <div className="mb-5 flex items-center gap-2.5">
-          <div className="brand-gradient-tile flex h-9 w-9 items-center justify-center rounded-lg text-cta-ink">
-            <Film className="h-4 w-4" />
-          </div>
+          <ClipDeckLogo size="md" />
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
               {BRAND.name} Review

@@ -334,12 +334,14 @@ export default function ProjectPage() {
       try {
         const headerBuf = await file.slice(0, 65_536).arrayBuffer();
         const probe = probeMp4HeaderBytes(new Uint8Array(headerBuf));
-        if (!probe.isWebSafe) {
+        // Allow standard MP4s even when the moov atom is at the end (HTTP Range 206 streams them fine);
+        // only block non-MP4 containers or explicitly unsupported codecs (HEVC/ProRes).
+        if (!probe.isMp4Container || (probe.isFaststart && !probe.isWebSafe)) {
           updateQueueItem(queueId, {
             status: "error",
             error:
               probe.reason ??
-              "Non-faststart or unsupported codec. Run: npx tsx scripts/review-ingest.ts <file> --upload",
+              "Unsupported container or codec. Run: npx tsx scripts/review-ingest.ts <file> --upload",
           });
           return;
         }

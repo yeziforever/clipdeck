@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -69,6 +69,8 @@ export function AssetCard({
 }: AssetCardProps) {
   const [scrubFraction, setScrubFraction] = useState<number | null>(null);
   const [spriteLoaded, setSpriteLoaded] = useState(false);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const lastSeekAtRef = useRef(0);
 
   const activeVersion =
     asset.versions.find((v) => v.id === asset.activeVersionId) ??
@@ -117,6 +119,22 @@ export function AssetCard({
             Math.min(1, (e.clientX - rect.left) / rect.width)
           );
           setScrubFraction(frac);
+
+          // Live video hover-scrubbing when no sprite sheet is present
+          if (!activeVersion.spriteUrl && activeVersion.videoUrl) {
+            const vid = previewVideoRef.current;
+            const now = performance.now();
+            if (vid && now - lastSeekAtRef.current >= 60) {
+              const dur =
+                Number.isFinite(vid.duration) && vid.duration > 0
+                  ? vid.duration
+                  : activeVersion.durationMs / 1000;
+              if (dur > 0) {
+                lastSeekAtRef.current = now;
+                vid.currentTime = Math.min(dur - 0.05, Math.max(0, frac * dur));
+              }
+            }
+          }
         }}
         onMouseLeave={() => setScrubFraction(null)}
       >
@@ -140,21 +158,29 @@ export function AssetCard({
                 backgroundRepeat: "no-repeat",
               }}
             />
+          ) : !activeVersion.spriteUrl &&
+            activeVersion.videoUrl &&
+            (scrubFraction !== null || !activeVersion.posterUrl) ? (
+            <video
+              ref={previewVideoRef}
+              src={
+                activeVersion.posterUrl
+                  ? activeVersion.videoUrl
+                  : `${activeVersion.videoUrl}#t=1`
+              }
+              poster={activeVersion.posterUrl || undefined}
+              preload="metadata"
+              muted
+              playsInline
+              aria-label={asset.title}
+              className="pointer-events-none h-full w-full object-contain"
+            />
           ) : activeVersion.posterUrl ? (
             <img
               src={activeVersion.posterUrl}
               alt={asset.title}
               loading="lazy"
               className="h-full w-full object-contain"
-            />
-          ) : activeVersion.videoUrl ? (
-            <video
-              src={`${activeVersion.videoUrl}#t=1`}
-              preload="metadata"
-              muted
-              playsInline
-              aria-label={asset.title}
-              className="pointer-events-none h-full w-full object-contain"
             />
           ) : (
             <div className="flex flex-col items-center gap-1.5 text-text-muted">
@@ -195,7 +221,11 @@ export function AssetCard({
         {/* Bottom-left combined duration + comments pill */}
         <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1.5">
           <span className="rounded bg-canvas/85 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-text-primary backdrop-blur-xs">
-            {formatShortDuration(activeVersion.durationMs)}
+            {scrubFraction !== null
+              ? formatShortDuration(
+                  Math.round(scrubFraction * activeVersion.durationMs)
+                )
+              : formatShortDuration(activeVersion.durationMs)}
           </span>
           {asset.commentCount > 0 ? (
             <span className="inline-flex items-center gap-1 rounded bg-canvas/85 px-1.5 py-0.5 font-mono text-[10px] text-accent backdrop-blur-xs">

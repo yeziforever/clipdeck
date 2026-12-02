@@ -203,7 +203,7 @@ export async function listProjectAssets(params: {
           ).url
         : null;
       const videoUrl =
-        !posterUrl && active?.storageKey && active.uploadStatus === "ready"
+        !spriteUrl && active?.storageKey && active.uploadStatus === "ready"
           ? (
               await storage.getSignedReadUrl({
                 key: active.storageKey,

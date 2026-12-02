@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+:root {
+  /* ClipDeck — Pro Monochrome + Ice (3-Level Studio Depth Separation) */
+  --bg-canvas: #0e0f12;
+  --bg-rail: #111216;
+  --bg-sidebar: #14151a;
+  --bg-surface: #1c1e24;
+  --bg-surface-hover: #242730;
+  --bg-media: #050507;
+
+  /* Crisp Architectural Hairlines */
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  /* Typography */
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  /* Crisp Off-White Primary CTAs (Zero Neon) */
+  --cta-bg: #fafafa;
+  --cta-hover: #e4e4e7;
+  --cta-ink: #09090b;
+
+  /* Restrained Steel-Ice Accent (Playhead, Timecodes, Active Selection Only) */
+  --accent-primary: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-soft: rgba(96, 165, 250, 0.13);
+  --accent-ink: #09090b;
+
+  /* Desaturated Studio Status Pills */
+  --status-needs-review-bg: rgba(161, 161, 170, 0.12);
+  --status-needs-review-fg: #d4d4d8;
+  --status-in-progress-bg: rgba(251, 191, 36, 0.12);
+  --status-in-progress-fg: #fde68a;
+  --status-revisions-bg: rgba(251, 113, 133, 0.13);
+  --status-revisions-fg: #fecdd3;
+  --status-approved-bg: rgba(52, 211, 153, 0.13);
+  --status-approved-fg: #a7f3d0;
+
+  /* Feedback */
+  --danger-bg: rgba(239, 68, 68, 0.14);
+  --danger-fg: #fca5a5;
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-rail: var(--bg-rail);
+  --color-sidebar: var(--bg-sidebar);
+  --color-surface: var(--bg-surface);
+  --color-surface-hover: var(--bg-surface-hover);
+  --color-media: var(--bg-media);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-cta: var(--cta-bg);
+  --color-cta-hover: var(--cta-hover);
+  --color-cta-ink: var(--cta-ink);
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-fg: var(--danger-fg);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+.status-needs_review {
+  background-color: var(--status-needs-review-bg);
+  color: var(--status-needs-review-fg);
+}
+
+.status-in_progress {
+  background-color: var(--status-in-progress-bg);
+  color: var(--status-in-progress-fg);
+}
+
+.status-revisions {
+  background-color: var(--status-revisions-bg);
+  color: var(--status-revisions-fg);
+}
+
+.status-approved {
+  background-color: var(--status-approved-bg);
+  color: var(--status-approved-fg);
+}

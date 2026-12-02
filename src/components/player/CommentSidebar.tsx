@@ -631,14 +631,14 @@ export function CommentSidebar({
             )}
           </div>
 
-          {/* Spacious Elevated Composer Card */}
+          {/* Frame.io 1:1 Compact Bottom Composer */}
           <form
             onSubmit={handleSubmit}
-            className="shrink-0 border-t border-border-subtle bg-sidebar p-3.5"
+            className="shrink-0 border-t border-border-subtle bg-sidebar p-3"
           >
-            <div className="rounded-xl border border-border-subtle bg-surface p-3.5 transition-colors focus-within:border-accent/70">
+            <div className="rounded-xl border border-border-subtle bg-surface p-3 transition-colors focus-within:border-border-strong">
               {replyTo ? (
-                <div className="mb-2 flex items-center justify-between rounded-md bg-canvas px-2.5 py-1.5 text-xs text-text-secondary">
+                <div className="mb-2 flex items-center justify-between rounded-md bg-canvas px-2.5 py-1 text-xs text-text-secondary">
                   <span className="truncate">
                     Replying to{" "}
                     <strong className="text-text-primary">
@@ -654,43 +654,33 @@ export function CommentSidebar({
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
-              ) : (
-                <div className="mb-2.5 flex items-center justify-between text-xs">
-                  <span className="rounded bg-accent-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-accent">
+              ) : null}
+
+              {/* Inline Timecode Pill + Comment Input on Same Line */}
+              <div className="flex items-start gap-2">
+                {!replyTo ? (
+                  <span className="mt-0.5 shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-xs font-semibold tabular-nums text-accent">
                     {currentTcLabel}
                   </span>
-                  {draftShapes.length > 0 ? (
-                    <span className="inline-flex items-center gap-1 text-xs text-text-secondary">
-                      <PenTool className="h-3 w-3 text-accent" />
-                      {draftShapes.length}
-                      <button
-                        type="button"
-                        onClick={onClearDraftShapes}
-                        className="ml-0.5 text-text-muted underline hover:text-text-primary"
-                      >
-                        Clear
-                      </button>
-                    </span>
-                  ) : null}
-                </div>
-              )}
+                ) : null}
 
-              <textarea
-                rows={4}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    e.currentTarget.form?.requestSubmit();
+                <textarea
+                  rows={2}
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  placeholder={
+                    replyTo ? "Write a reply..." : "Leave your comment..."
                   }
-                }}
-                placeholder={
-                  replyTo ? "Write a reply..." : "Leave your comment..."
-                }
-                aria-label="Comment text"
-                className="min-h-[92px] w-full resize-none bg-transparent text-sm leading-relaxed text-text-primary placeholder:text-text-muted focus:outline-none"
-              />
+                  aria-label="Comment text"
+                  className="min-h-[44px] w-full resize-none bg-transparent text-[13.5px] leading-snug text-text-primary placeholder:text-text-muted focus:outline-none"
+                />
+              </div>
 
               {formError ? (
                 <p role="alert" className="mt-1 text-xs text-danger-fg">
@@ -698,8 +688,9 @@ export function CommentSidebar({
                 </p>
               ) : null}
 
-              <div className="mt-2.5 flex items-center justify-between border-t border-border-subtle pt-2.5">
-                <div className="flex items-center gap-1.5">
+              {/* Bottom Action Bar: Left icons | Right Public pill + Send button */}
+              <div className="mt-2.5 flex items-center justify-between pt-1">
+                <div className="flex items-center gap-1">
                   {onToggleAnnotate && !replyTo ? (
                     <button
                       type="button"
@@ -707,7 +698,7 @@ export function CommentSidebar({
                       title="Draw frame annotation"
                       aria-label="Toggle annotation tools"
                       aria-pressed={isAnnotating}
-                      className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                      className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
                         isAnnotating || draftShapes.length > 0
                           ? "bg-accent-soft text-accent"
                           : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
@@ -716,18 +707,36 @@ export function CommentSidebar({
                       <PenTool className="h-4 w-4" />
                     </button>
                   ) : null}
-                  <span className="text-xs text-text-muted">
-                    {guestMode ? guestName ?? "Guest" : "Ctrl+Enter to send"}
-                  </span>
+
+                  {draftShapes.length > 0 ? (
+                    <span className="inline-flex items-center gap-1 rounded bg-canvas px-1.5 py-0.5 text-[11px] text-text-secondary">
+                      {draftShapes.length} drawn
+                      <button
+                        type="button"
+                        onClick={onClearDraftShapes}
+                        className="text-text-muted hover:text-text-primary"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ) : null}
                 </div>
 
-                <button
-                  type="submit"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-cta px-3.5 text-[13px] font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  Post
-                </button>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-canvas px-2.5 py-1 text-xs font-medium text-text-secondary">
+                    <Globe className="h-3.5 w-3.5" />
+                    {guestMode ? guestName ?? "Guest" : "Public"}
+                  </span>
+
+                  <button
+                    type="submit"
+                    aria-label="Post comment"
+                    title="Post comment (Ctrl+Enter)"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-cta text-cta-ink transition-colors hover:bg-cta-hover"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           </form>

@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpRight,
   AudioWaveform,
+  ChevronDown,
   Circle,
   Columns2,
   Maximize2,
@@ -51,6 +53,7 @@ import {
 import { CommentSidebar } from "@/components/player/CommentSidebar";
 import { TimelineScrubber } from "@/components/player/TimelineScrubber";
 import { VersionComparePlayer } from "@/components/player/VersionComparePlayer";
+import { GlobalIconRail } from "@/components/shell/GlobalIconRail";
 
 interface ReviewPlayerProps {
   asset: MockAsset;
@@ -85,6 +88,7 @@ export function ReviewPlayer({
   onPersistComment,
   onPersistResolve,
 }: ReviewPlayerProps) {
+  const router = useRouter();
   const [selectedVersionId, setSelectedVersionId] = useState(
     asset.activeVersionId
   );
@@ -479,14 +483,48 @@ export function ReviewPlayer({
     );
   }
 
+  const projectHomeHref = backHref ?? `/projects/${asset.projectId}`;
+
   return (
     <div
       className={
         isPseudoFullscreen
-          ? "fixed inset-0 z-50 flex flex-col bg-canvas"
-          : "flex h-full min-h-0 flex-col bg-canvas"
+          ? "fixed inset-0 z-50 flex bg-canvas"
+          : "flex h-full min-h-0 bg-canvas"
       }
     >
+      {/* Far-Left Global Icon Rail (Frame.io 1:1) */}
+      {!guestMode && !isPseudoFullscreen ? (
+        <GlobalIconRail
+          notifications={versionComments
+            .filter((c) => c.parentId === null)
+            .slice(0, 4)
+            .map((c) => ({
+              id: c.id,
+              actor: c.authorName,
+              action: "commented",
+              highlight:
+                c.timecodeMs !== null
+                  ? formatTimeDisplay({
+                      timeSec: c.timecodeMs / 1000,
+                      fps,
+                      dropFrame: version.dropFrame,
+                      isVfr: version.isVfr,
+                      mode: displayMode,
+                    })
+                  : undefined,
+              clipTitle: c.body,
+              timeLabel: c.createdAt,
+              href: `#${c.id}`,
+            }))}
+          onGoHome={() => router.push(projectHomeHref)}
+          onFocusSearch={() => router.push(projectHomeHref)}
+          onUploadClip={() => router.push(projectHomeHref)}
+          onOpenShortcuts={() => setSidebarOpen(true)}
+        />
+      ) : null}
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       {/* Sleek Top Player Header */}
       <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-sidebar px-4">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -827,12 +865,10 @@ export function ReviewPlayer({
                   type="button"
                   onClick={cycleDisplayMode}
                   title="Click to toggle SMPTE / Frames / Seconds"
-                  className="rounded-md px-2.5 py-1 text-[13px] font-medium tabular-nums text-text-primary transition-colors hover:bg-surface"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-[13px] font-medium tabular-nums text-text-primary transition-colors hover:bg-surface-hover"
                 >
-                  {formattedCurrentTime}
-                  <span className="ml-1.5 hidden text-xs text-text-muted sm:inline">
-                    / {formattedTotalTime}
-                  </span>
+                  <span>{formattedCurrentTime}</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
                 </button>
 
                 <button
@@ -981,6 +1017,7 @@ export function ReviewPlayer({
             onClearDraftShapes={() => setDraftShapes([])}
           />
         </div>
+      </div>
       </div>
     </div>
   );

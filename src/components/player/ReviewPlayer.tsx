@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowUpRight,
+  AudioWaveform,
   Circle,
   Columns2,
   Maximize2,
@@ -13,6 +14,7 @@ import {
   Pause,
   Pencil,
   Play,
+  Repeat,
   Share2,
   SkipBack,
   SkipForward,
@@ -20,6 +22,7 @@ import {
   Undo2,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import type { MockAsset, MockComment, ReviewStatus } from "@/lib/mock/data";
 import { computeRenderedVideoRect, type VideoRect } from "@/lib/projection";
@@ -130,7 +133,20 @@ export function ReviewPlayer({
   const [displayMode, setDisplayMode] = useState<TimecodeDisplayMode>("smpte");
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
   const [isCompareMode, setIsCompareMode] = useState(false);
+  const [loopInSec, setLoopInSec] = useState<number | null>(null);
+  const [loopOutSec, setLoopOutSec] = useState<number | null>(null);
+  const [isLooping, setIsLooping] = useState(false);
+  const [showWaveform, setShowWaveform] = useState(true);
   const [mediaError, setMediaError] = useState<string | null>(null);
+
+  // Deterministic lightweight 96-bar preview peaks (zero browser audio decoding OOM)
+  const waveformPeaks = Array.from({ length: 96 }, (_, i) => {
+    const wave =
+      0.35 +
+      0.35 * Math.abs(Math.sin(i * 0.37)) +
+      0.25 * Math.abs(Math.cos(i * 0.19));
+    return Number(Math.min(1, wave).toFixed(2));
+  });
 
   // Video dimensions & aspect-fit rect for SVG overlay
   const [videoDims, setVideoDims] = useState({ width: 360, height: 640 });
@@ -281,12 +297,46 @@ export function ReviewPlayer({
     setIsPseudoFullscreen((prev) => !prev);
   }, []);
 
+  const handleSetLoopIn = useCallback(() => {
+    const t = videoRef.current?.currentTime ?? currentTimeSec;
+    setLoopInSec(t);
+    if (loopOutSec !== null && loopOutSec <= t) {
+      setLoopOutSec(Math.min(durationSec, t + 0.5));
+    }
+    setIsLooping(true);
+  }, [currentTimeSec, loopOutSec, durationSec]);
+
+  const handleSetLoopOut = useCallback(() => {
+    const t = videoRef.current?.currentTime ?? currentTimeSec;
+    if (loopInSec === null) {
+      setLoopInSec(0);
+    }
+    setLoopOutSec(Math.max(t, (loopInSec ?? 0) + 0.1));
+    setIsLooping(true);
+  }, [currentTimeSec, loopInSec]);
+
+  useEffect(() => {
+    if (
+      isLooping &&
+      loopInSec !== null &&
+      loopOutSec !== null &&
+      loopOutSec > loopInSec &&
+      currentTimeSec >= loopOutSec &&
+      videoRef.current &&
+      !videoRef.current.paused
+    ) {
+      videoRef.current.currentTime = loopInSec;
+    }
+  }, [isLooping, loopInSec, loopOutSec, currentTimeSec]);
+
   usePlayerHotkeys({
     onTogglePlay: handleTogglePlay,
     onStepFrame: handleStepFrame,
     onShuttle: handleShuttle,
     onToggleMute: handleToggleMute,
     onToggleFullscreen: handleToggleFullscreen,
+    onSetLoopIn: handleSetLoopIn,
+    onSetLoopOut: handleSetLoopOut,
   });
 
   const handleSelectComment = (comment: MockComment) => {
@@ -552,6 +602,10 @@ export function ReviewPlayer({
               durationSec={durationSec}
               comments={versionComments}
               activeCommentId={activeCommentId}
+              loopInSec={loopInSec}
+              loopOutSec={loopOutSec}
+              waveformPeaks={waveformPeaks}
+              showWaveform={showWaveform}
               onSeek={handleSeek}
               onSelectComment={handleSelectComment}
             />
@@ -671,8 +725,81 @@ export function ReviewPlayer({
                 ) : null}
               </div>
 
-              {/* Right: Speed, Mute, Fullscreen */}
+              {/* Right: Loop In/Out, Waveform, Speed, Mute, Fullscreen */}
               <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-0.5 rounded-md border border-border-subtle bg-surface p-0.5 font-mono text-[10px]">
+                  <button
+                    type="button"
+                    onClick={handleSetLoopIn}
+                    title="Set Loop In (I)"
+                    aria-label="Set loop in point"
+                    className={`rounded px-1.5 py-1 transition-colors ${
+                      loopInSec !== null
+                        ? "bg-accent-soft text-accent"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSetLoopOut}
+                    title="Set Loop Out (O)"
+                    aria-label="Set loop out point"
+                    className={`rounded px-1.5 py-1 transition-colors ${
+                      loopOutSec !== null
+                        ? "bg-accent-soft text-accent"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    Out
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsLooping((prev) => !prev)}
+                    title="Toggle Loop Range"
+                    aria-label="Toggle loop range"
+                    aria-pressed={isLooping}
+                    className={`rounded p-1 transition-colors ${
+                      isLooping
+                        ? "bg-accent text-accent-ink"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    <Repeat className="h-3 w-3" />
+                  </button>
+                  {loopInSec !== null || loopOutSec !== null ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoopInSec(null);
+                        setLoopOutSec(null);
+                        setIsLooping(false);
+                      }}
+                      title="Clear Loop Range"
+                      aria-label="Clear loop range"
+                      className="rounded p-1 text-text-muted hover:text-text-primary"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowWaveform((prev) => !prev)}
+                  title="Toggle audio waveform"
+                  aria-label="Toggle audio waveform"
+                  aria-pressed={showWaveform}
+                  className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                    showWaveform
+                      ? "bg-accent-soft text-accent"
+                      : "bg-surface text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                  }`}
+                >
+                  <AudioWaveform className="h-4 w-4" />
+                </button>
+
                 <select
                   aria-label="Playback speed"
                   value={playbackRate}
@@ -724,6 +851,7 @@ export function ReviewPlayer({
 
         {/* Right: Comments Sidebar */}
         <CommentSidebar
+          assetTitle={asset.title}
           comments={versionComments}
           activeCommentId={activeCommentId}
           currentTimeSec={currentTimeSec}

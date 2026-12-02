@@ -9,6 +9,8 @@ interface PlayerHotkeyHandlers {
   onShuttle: (direction: -1 | 0 | 1) => void;
   onToggleMute: () => void;
   onToggleFullscreen: () => void;
+  onSetLoopIn?: () => void;
+  onSetLoopOut?: () => void;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -27,6 +29,8 @@ export function usePlayerHotkeys(handlers: PlayerHotkeyHandlers): void {
     onShuttle,
     onToggleMute,
     onToggleFullscreen,
+    onSetLoopIn,
+    onSetLoopOut,
   } = handlers;
 
   useEffect(() => {
@@ -74,6 +78,20 @@ export function usePlayerHotkeys(handlers: PlayerHotkeyHandlers): void {
           e.preventDefault();
           onToggleFullscreen();
           break;
+        case "i":
+        case "I":
+          if (onSetLoopIn) {
+            e.preventDefault();
+            onSetLoopIn();
+          }
+          break;
+        case "o":
+        case "O":
+          if (onSetLoopOut) {
+            e.preventDefault();
+            onSetLoopOut();
+          }
+          break;
       }
     };
 
@@ -86,5 +104,7 @@ export function usePlayerHotkeys(handlers: PlayerHotkeyHandlers): void {
     onShuttle,
     onToggleMute,
     onToggleFullscreen,
+    onSetLoopIn,
+    onSetLoopOut,
   ]);
 }

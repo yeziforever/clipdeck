@@ -1,15 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   CheckCircle2,
   Circle,
+  Download,
   MessageSquare,
   PenTool,
   Reply,
   Send,
   X,
 } from "lucide-react";
+import {
+  downloadTextFile,
+  exportCommentsToCsv,
+  exportCommentsToEdl,
+} from "@/lib/export/markers";
 import type { MockComment } from "@/lib/mock/data";
 import {
   createCommentSchema,
@@ -22,6 +29,7 @@ import {
 } from "@/lib/timecode";
 
 interface CommentSidebarProps {
+  assetTitle?: string;
   comments: MockComment[];
   activeCommentId: string | null;
   currentTimeSec: number;
@@ -46,6 +54,7 @@ interface CommentSidebarProps {
 }
 
 export function CommentSidebar({
+  assetTitle = "ClipDeck",
   comments,
   activeCommentId,
   currentTimeSec,
@@ -140,21 +149,75 @@ export function CommentSidebar({
           </h2>
         </div>
 
-        <div className="flex items-center gap-1 rounded-md bg-surface p-0.5 text-[11px]">
-          {(["all", "open", "resolved"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setFilter(tab)}
-              className={`rounded px-2 py-0.5 capitalize transition-colors ${
-                filter === tab
-                  ? "bg-surface-hover font-medium text-text-primary"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+        <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 rounded-md bg-surface p-0.5 text-[11px]">
+            {(["all", "open", "resolved"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setFilter(tab)}
+                className={`rounded px-2 py-0.5 capitalize transition-colors ${
+                  filter === tab
+                    ? "bg-surface-hover font-medium text-text-primary"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button
+                type="button"
+                aria-label="Export comments"
+                title="Export markers (CSV / DaVinci Resolve / Premiere EDL)"
+                className="flex h-6 w-6 items-center justify-center rounded-md bg-surface text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+              >
+                <Download className="h-3.5 w-3.5" />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                sideOffset={4}
+                className="z-50 min-w-[196px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+              >
+                <DropdownMenu.Item
+                  onSelect={() => {
+                    const csv = exportCommentsToCsv(comments, fps, dropFrame);
+                    downloadTextFile(
+                      `${assetTitle.replace(/\.[^.]+$/, "")}-comments.csv`,
+                      csv,
+                      "text/csv;charset=utf-8"
+                    );
+                  }}
+                  className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                >
+                  Export CSV (Premiere / Sheet)
+                </DropdownMenu.Item>
+                <DropdownMenu.Item
+                  onSelect={() => {
+                    const edl = exportCommentsToEdl(
+                      comments,
+                      assetTitle,
+                      fps,
+                      dropFrame
+                    );
+                    downloadTextFile(
+                      `${assetTitle.replace(/\.[^.]+$/, "")}-markers.edl`,
+                      edl,
+                      "text/plain;charset=utf-8"
+                    );
+                  }}
+                  className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                >
+                  Export EDL (DaVinci Resolve)
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>
       </div>
 

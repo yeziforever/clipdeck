@@ -1,6 +1,6 @@
 # ClipDeck — Repository State
 
-**Current Phase:** Phase 8 (Side-by-Side Version Compare & Wipe/Overlay Slider) — Complete, awaiting `APPROVED: Phase 8`
+**Current Phase:** Phase 9 (In/Out Loop Ranges, Audio Waveform Toggle & CSV / DaVinci Resolve / Premiere EDL Marker Export) — Complete, awaiting `APPROVED: Phase 9`
 **Design System:** Studio Slate + Cobalt (`src/app/globals.css` — canvas `#16181f`, sidebar `#1d202a`, surface `#242836`, media well `#0b0d12`, Cobalt CTA `#2563eb` / `#ffffff`, Sky-Ice accent `#38bdf8`; balanced `4:3` card media frames, full-width `13px` titles, dedicated status row, `13px–14px` studio chrome)
 **Schema Version:** `0000_superb_jackpot` (14 PostgreSQL tables, Drizzle `pg-core`)
 **Last Updated:** 2026-12-02

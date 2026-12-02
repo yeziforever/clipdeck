@@ -3,6 +3,7 @@ import { getDb, type Database } from "@/db";
 import { assets, assetVersions, workspaces } from "@/db/schema";
 import { QuotaExceededError, withWorkspace } from "@/db/scope";
 import { requireWorkspacePermission } from "@/lib/auth/rbac";
+import { scheduleLocalSpriteGeneration } from "@/lib/media/sprite-generator";
 import { PART_SIZE_BYTES } from "@/lib/schemas/upload";
 import {
   getStorageProvider,
@@ -290,6 +291,18 @@ export async function completeAssetUpload(params: {
     .update(assets)
     .set({ activeVersionId: version.id })
     .where(eq(assets.id, version.assetId));
+
+  if (!params.spriteKey) {
+    scheduleLocalSpriteGeneration({
+      workspaceId: params.workspaceId,
+      versionId: version.id,
+      storageKey: version.storageKey,
+      durationMs: params.durationMs,
+      hasPoster: Boolean(params.posterKey),
+      db,
+      storage,
+    });
+  }
 
   return updated!;
 }

@@ -183,6 +183,10 @@ export class LocalDiskStorageProvider implements StorageProvider {
     };
   }
 
+  getLocalFilePath(key: string): string {
+    return this.resolveObjectPath(key);
+  }
+
   async headObject(key: string): Promise<HeadObjectResult> {
     try {
       const info = await stat(this.resolveObjectPath(key));

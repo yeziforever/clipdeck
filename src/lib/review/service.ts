@@ -11,6 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { getDb, type Database } from "@/db";
+import { scheduleLocalSpriteGeneration } from "@/lib/media/sprite-generator";
 import {
   assets,
   assetVersions,
@@ -202,6 +203,19 @@ export async function listProjectAssets(params: {
             })
           ).url
         : null;
+
+      // One-time background backfill for locally stored clips uploaded before sprite generation
+      if (active && !active.spriteKey && active.uploadStatus === "ready") {
+        scheduleLocalSpriteGeneration({
+          workspaceId: params.workspaceId,
+          versionId: active.id,
+          storageKey: active.storageKey,
+          durationMs: active.durationMs,
+          hasPoster: Boolean(active.posterKey),
+          db,
+          storage,
+        });
+      }
       const videoUrl =
         !spriteUrl && active?.storageKey && active.uploadStatus === "ready"
           ? (

@@ -45,8 +45,7 @@ interface AssetCardProps {
 }
 
 const SPRITE_COLS = 10;
-const SPRITE_ROWS = 2;
-const TOTAL_SPRITE_FRAMES = SPRITE_COLS * SPRITE_ROWS;
+const DEFAULT_SPRITE_ROWS = 2;
 
 export function AssetCard({
   asset,
@@ -69,6 +68,7 @@ export function AssetCard({
 }: AssetCardProps) {
   const [scrubFraction, setScrubFraction] = useState<number | null>(null);
   const [spriteLoaded, setSpriteLoaded] = useState(false);
+  const [spriteRows, setSpriteRows] = useState(DEFAULT_SPRITE_ROWS);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastSeekAtRef = useRef(0);
 
@@ -78,18 +78,20 @@ export function AssetCard({
 
   if (!activeVersion) return null;
 
+  const totalSpriteFrames = SPRITE_COLS * spriteRows;
   const aspectTag = formatAspectRatio(activeVersion.width, activeVersion.height);
   const frameIndex =
     scrubFraction === null
       ? 0
       : Math.min(
-          TOTAL_SPRITE_FRAMES - 1,
-          Math.max(0, Math.floor(scrubFraction * TOTAL_SPRITE_FRAMES))
+          totalSpriteFrames - 1,
+          Math.max(0, Math.floor(scrubFraction * totalSpriteFrames))
         );
   const col = frameIndex % SPRITE_COLS;
   const row = Math.floor(frameIndex / SPRITE_COLS);
   const bgPosX = `${(col / (SPRITE_COLS - 1)) * 100}%`;
-  const bgPosY = `${(row / (SPRITE_ROWS - 1)) * 100}%`;
+  const bgPosY =
+    spriteRows > 1 ? `${(row / (spriteRows - 1)) * 100}%` : "0%";
 
   return (
     <article
@@ -109,7 +111,25 @@ export function AssetCard({
       <div
         className="relative aspect-[4/3] w-full overflow-hidden border-b border-border-subtle bg-media"
         onMouseEnter={() => {
-          if (!spriteLoaded) setSpriteLoaded(true);
+          if (!spriteLoaded && activeVersion.spriteUrl) {
+            setSpriteLoaded(true);
+            const img = new window.Image();
+            img.onload = () => {
+              if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                const videoAspect =
+                  (activeVersion.width || 16) / (activeVersion.height || 9);
+                const inferredRows = Math.round(
+                  (img.naturalHeight / img.naturalWidth) *
+                    SPRITE_COLS *
+                    videoAspect
+                );
+                if (inferredRows >= 1 && inferredRows <= 12) {
+                  setSpriteRows(inferredRows);
+                }
+              }
+            };
+            img.src = activeVersion.spriteUrl;
+          }
         }}
         onMouseMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
@@ -153,7 +173,7 @@ export function AssetCard({
                 height: activeVersion.height >= activeVersion.width ? "100%" : "auto",
                 width: activeVersion.width > activeVersion.height ? "100%" : "auto",
                 backgroundImage: `url(${activeVersion.spriteUrl})`,
-                backgroundSize: `${SPRITE_COLS * 100}% ${SPRITE_ROWS * 100}%`,
+                backgroundSize: `${SPRITE_COLS * 100}% ${spriteRows * 100}%`,
                 backgroundPosition: `${bgPosX} ${bgPosY}`,
                 backgroundRepeat: "no-repeat",
               }}

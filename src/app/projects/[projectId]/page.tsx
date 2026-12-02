@@ -78,12 +78,15 @@ export default function ProjectPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFolderMode, setUploadFolderMode] = useState(false);
+  const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(
     null
   );
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadLiveProject = useCallback(async () => {
     if (!isLiveUuid) return;
@@ -316,7 +319,7 @@ export default function ProjectPage() {
         onSortChange={setSortBy}
         onOpenUploadModal={() => {
           setUploadFolderMode(false);
-          setUploadOpen(true);
+          fileInputRef.current?.click();
         }}
         onOpenShareModal={() => setShareOpen(true)}
         searchInputRef={searchInputRef}
@@ -384,16 +387,54 @@ export default function ProjectPage() {
         </main>
       </div>
 
+      {/* Hidden native File Explorer pickers triggered directly by Upload Clip / Upload Folder */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/mp4,.mp4"
+        aria-label="Choose video clip to upload"
+        onChange={(e) => {
+          const picked = e.target.files?.[0] ?? null;
+          e.target.value = "";
+          if (!picked) return;
+          setUploadFolderMode(false);
+          setPendingUploadFile(picked);
+          setUploadOpen(true);
+        }}
+        className="hidden"
+      />
+      <input
+        ref={folderInputRef}
+        type="file"
+        accept="video/mp4,.mp4"
+        multiple
+        aria-label="Choose folder to upload"
+        {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          const firstMp4 =
+            files.find((f) => f.name.toLowerCase().endsWith(".mp4")) ??
+            files[0] ??
+            null;
+          if (!firstMp4) return;
+          setUploadFolderMode(true);
+          setPendingUploadFile(firstMp4);
+          setUploadOpen(true);
+        }}
+        className="hidden"
+      />
+
       <CanvasContextMenu
         position={contextMenu}
         onClose={() => setContextMenu(null)}
         onUploadAsset={() => {
           setUploadFolderMode(false);
-          setUploadOpen(true);
+          fileInputRef.current?.click();
         }}
         onUploadFolder={() => {
           setUploadFolderMode(true);
-          setUploadOpen(true);
+          folderInputRef.current?.click();
         }}
         onNewFolder={() => setNewFolderOpen(true)}
       />
@@ -406,11 +447,15 @@ export default function ProjectPage() {
 
       <UploadModal
         open={uploadOpen}
-        onOpenChange={setUploadOpen}
+        onOpenChange={(next) => {
+          setUploadOpen(next);
+          if (!next) setPendingUploadFile(null);
+        }}
         workspaceId={isLiveUuid ? workspaceId : null}
         projectId={projectId}
         folderId={selectedFolderId}
         folderMode={uploadFolderMode}
+        initialFile={pendingUploadFile}
         onUploaded={() => void loadLiveProject()}
       />
 

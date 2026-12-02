@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertCircle, CheckCircle2, CloudUpload, Loader2, X } from "lucide-react";
 import { probeMp4HeaderBytes } from "@/lib/media/mp4-probe";
@@ -13,6 +13,7 @@ interface UploadModalProps {
   projectId: string;
   folderId: string | null;
   folderMode?: boolean;
+  initialFile?: File | null;
   onUploaded: () => void;
 }
 
@@ -49,12 +50,20 @@ export function UploadModal({
   projectId,
   folderId,
   folderMode = false,
+  initialFile = null,
   onUploaded,
 }: UploadModalProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [progressPct, setProgressPct] = useState<number>(0);
   const [status, setStatus] = useState<"idle" | "probing" | "uploading" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open && initialFile) {
+      void handleFileChange(initialFile);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialFile]);
 
   const reset = () => {
     setSelectedFile(null);

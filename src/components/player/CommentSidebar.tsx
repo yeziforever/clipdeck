@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   ArrowDownWideNarrow,
@@ -11,9 +11,12 @@ import {
   Globe,
   ListFilter,
   MoreHorizontal,
+  Paperclip,
   PenTool,
   Search,
   Send,
+  Smile,
+  Timer,
   X,
 } from "lucide-react";
 import {
@@ -117,7 +120,26 @@ export function CommentSidebar({
   const [sortOrder, setSortOrder] = useState<"timecode" | "newest">("timecode");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [pinTimestamp, setPinTimestamp] = useState(true);
+  const [reactionsByComment, setReactionsByComment] = useState<
+    Record<string, Record<string, number>>
+  >({});
   const [formError, setFormError] = useState<string | null>(null);
+  const attachInputRef = useRef<HTMLInputElement | null>(null);
+
+  const QUICK_EMOJIS = ["👍", "❤️", "🔥", "👀", "🎉", "✅", "🎬", "✂️"] as const;
+
+  const toggleReaction = (commentId: string, emoji: string) => {
+    setReactionsByComment((prev) => {
+      const current = { ...(prev[commentId] ?? {}) };
+      if (current[emoji]) {
+        delete current[emoji];
+      } else {
+        current[emoji] = 1;
+      }
+      return { ...prev, [commentId]: current };
+    });
+  };
 
   const rootComments = comments
     .filter((c) => c.parentId === null)
@@ -160,11 +182,12 @@ export function CommentSidebar({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const isReply = replyTo !== null;
+    const includeTimecode = !isReply && pinTimestamp;
     const payload = {
       body,
       parentId: replyTo ? replyTo.id : null,
-      timecodeMs: isReply ? null : Math.round(currentTimeSec * 1000),
-      frameNumber: isReply || isVfr ? null : currentFrame,
+      timecodeMs: includeTimecode ? Math.round(currentTimeSec * 1000) : null,
+      frameNumber: includeTimecode && !isVfr ? currentFrame : null,
       annotationJson:
         !isReply && draftShapes.length > 0
           ? { version: 1 as const, shapes: draftShapes }
@@ -182,8 +205,8 @@ export function CommentSidebar({
     onSubmitComment({
       body: parsed.data.body,
       parentId: replyTo ? replyTo.id : null,
-      timecodeMs: isReply ? null : Math.round(currentTimeSec * 1000),
-      frameNumber: isReply || isVfr ? null : currentFrame,
+      timecodeMs: includeTimecode ? Math.round(currentTimeSec * 1000) : null,
+      frameNumber: includeTimecode && !isVfr ? currentFrame : null,
       shapes: isReply ? [] : draftShapes,
     });
     setBody("");
@@ -544,8 +567,33 @@ export function CommentSidebar({
                         {comment.body}
                       </p>
 
-                      {/* Footer: Reply on left | Hover action icons on right */}
-                      <div className="mt-2.5 flex items-center justify-between">
+                      {/* Reactions Row */}
+                      {Object.keys(reactionsByComment[comment.id] ?? {}).length >
+                      0 ? (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-2 flex flex-wrap items-center gap-1"
+                        >
+                          {Object.entries(
+                            reactionsByComment[comment.id] ?? {}
+                          ).map(([emoji, count]) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => toggleReaction(comment.id, emoji)}
+                              className="inline-flex items-center gap-1 rounded-full border border-border-strong bg-canvas px-2 py-0.5 text-xs text-text-primary transition-colors hover:border-accent"
+                            >
+                              <span>{emoji}</span>
+                              <span className="text-[11px] tabular-nums text-text-secondary">
+                                {count}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {/* Footer: Reply | Read by You + Emoji + More + Resolve (Frame.io 1:1) */}
+                      <div className="mt-2.5 flex items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -560,23 +608,88 @@ export function CommentSidebar({
 
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className={`flex items-center gap-1 transition-opacity duration-150 ${
+                          className={`flex items-center gap-1.5 transition-opacity duration-150 ${
                             isActive || comment.isResolved
                               ? "opacity-100"
                               : "opacity-0 group-hover/card:opacity-100"
                           }`}
                         >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void navigator.clipboard?.writeText(comment.body)
-                            }
-                            title="Copy comment"
-                            aria-label="Copy comment text"
-                            className="flex h-6 w-6 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-canvas hover:text-text-primary"
-                          >
-                            <Copy className="h-3.5 w-3.5" />
-                          </button>
+                          <span className="mr-1 text-[11px] text-text-muted">
+                            Read by You
+                          </span>
+
+                          {/* Emoji Reaction Picker */}
+                          <DropdownMenu.Root>
+                            <DropdownMenu.Trigger asChild>
+                              <button
+                                type="button"
+                                title="Add reaction"
+                                aria-label="Add reaction"
+                                className="flex h-6 w-6 items-center justify-center rounded-full border border-border-strong text-text-secondary transition-colors hover:bg-canvas hover:text-text-primary"
+                              >
+                                <Smile className="h-3.5 w-3.5" />
+                              </button>
+                            </DropdownMenu.Trigger>
+                            <DropdownMenu.Portal>
+                              <DropdownMenu.Content
+                                align="end"
+                                sideOffset={4}
+                                className="animate-menu-in z-50 flex items-center gap-1 rounded-full border border-border-strong bg-surface p-1 shadow-2xl"
+                              >
+                                {QUICK_EMOJIS.slice(0, 5).map((emoji) => (
+                                  <DropdownMenu.Item
+                                    key={emoji}
+                                    onSelect={() =>
+                                      toggleReaction(comment.id, emoji)
+                                    }
+                                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sm outline-none transition-transform hover:scale-125 hover:bg-surface-hover"
+                                  >
+                                    {emoji}
+                                  </DropdownMenu.Item>
+                                ))}
+                              </DropdownMenu.Content>
+                            </DropdownMenu.Portal>
+                          </DropdownMenu.Root>
+
+                          {/* Comment Overflow Menu */}
+                          <DropdownMenu.Root>
+                            <DropdownMenu.Trigger asChild>
+                              <button
+                                type="button"
+                                title="Comment actions"
+                                aria-label="More comment actions"
+                                className="flex h-6 w-6 items-center justify-center rounded-full border border-border-strong text-text-secondary transition-colors hover:bg-canvas hover:text-text-primary"
+                              >
+                                <MoreHorizontal className="h-3.5 w-3.5" />
+                              </button>
+                            </DropdownMenu.Trigger>
+                            <DropdownMenu.Portal>
+                              <DropdownMenu.Content
+                                align="end"
+                                sideOffset={4}
+                                className="animate-menu-in z-50 min-w-[148px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                              >
+                                <DropdownMenu.Item
+                                  onSelect={() =>
+                                    void navigator.clipboard?.writeText(
+                                      comment.body
+                                    )
+                                  }
+                                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                                >
+                                  <Copy className="h-3.5 w-3.5 text-text-secondary" />
+                                  Copy comment
+                                </DropdownMenu.Item>
+                                <DropdownMenu.Item
+                                  onSelect={() => onSelectComment(comment)}
+                                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                                >
+                                  <Timer className="h-3.5 w-3.5 text-text-secondary" />
+                                  Jump to frame
+                                </DropdownMenu.Item>
+                              </DropdownMenu.Content>
+                            </DropdownMenu.Portal>
+                          </DropdownMenu.Root>
 
                           {!guestMode ? (
                             <button
@@ -592,12 +705,12 @@ export function CommentSidebar({
                                   ? "Reopen comment"
                                   : "Resolve comment"
                               }
-                              className="flex h-6 w-6 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-canvas hover:text-text-primary"
+                              className="flex h-6 w-6 items-center justify-center rounded-full border border-border-strong text-text-secondary transition-colors hover:bg-canvas hover:text-text-primary"
                             >
                               {comment.isResolved ? (
-                                <CheckCircle2 className="h-4 w-4 text-accent" />
+                                <CheckCircle2 className="h-3.5 w-3.5 text-accent" />
                               ) : (
-                                <Circle className="h-4 w-4" />
+                                <Circle className="h-3.5 w-3.5" />
                               )}
                             </button>
                           ) : null}
@@ -658,7 +771,7 @@ export function CommentSidebar({
 
               {/* Inline Timecode Pill + Comment Input on Same Line */}
               <div className="flex items-start gap-2">
-                {!replyTo ? (
+                {!replyTo && pinTimestamp ? (
                   <span className="mt-0.5 shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-xs font-semibold tabular-nums text-accent">
                     {currentTcLabel}
                   </span>
@@ -688,9 +801,87 @@ export function CommentSidebar({
                 </p>
               ) : null}
 
-              {/* Bottom Action Bar: Left icons | Right Public pill + Send button */}
+              {/* Hidden file picker for reference attachment */}
+              <input
+                ref={attachInputRef}
+                type="file"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    setBody((prev) =>
+                      prev ? `${prev} [Attachment: ${file.name}]` : `[Attachment: ${file.name}] `
+                    );
+                  }
+                  e.target.value = "";
+                }}
+              />
+
+              {/* Bottom Action Bar: 4 Frame-style icons | Right Public pill + Send button */}
               <div className="mt-2.5 flex items-center justify-between pt-1">
                 <div className="flex items-center gap-1">
+                  {!replyTo ? (
+                    <button
+                      type="button"
+                      onClick={() => setPinTimestamp((prev) => !prev)}
+                      title={
+                        pinTimestamp
+                          ? "Timecode pinned (click for general comment)"
+                          : "Pin comment to current timecode"
+                      }
+                      aria-label="Toggle timestamp pin"
+                      aria-pressed={pinTimestamp}
+                      className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                        pinTimestamp
+                          ? "bg-accent-soft text-accent"
+                          : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                      }`}
+                    >
+                      <Timer className="h-4 w-4" />
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => attachInputRef.current?.click()}
+                    title="Attach reference file"
+                    aria-label="Attach reference file"
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                  >
+                    <Paperclip className="h-4 w-4" />
+                  </button>
+
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger asChild>
+                      <button
+                        type="button"
+                        title="Insert emoji"
+                        aria-label="Insert emoji"
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                      >
+                        <Smile className="h-4 w-4" />
+                      </button>
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Portal>
+                      <DropdownMenu.Content
+                        align="start"
+                        side="top"
+                        sideOffset={6}
+                        className="animate-menu-in z-50 flex items-center gap-1 rounded-full border border-border-strong bg-surface p-1 shadow-2xl"
+                      >
+                        {QUICK_EMOJIS.map((emoji) => (
+                          <DropdownMenu.Item
+                            key={emoji}
+                            onSelect={() => setBody((prev) => `${prev}${emoji}`)}
+                            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-sm outline-none transition-transform hover:scale-125 hover:bg-surface-hover"
+                          >
+                            {emoji}
+                          </DropdownMenu.Item>
+                        ))}
+                      </DropdownMenu.Content>
+                    </DropdownMenu.Portal>
+                  </DropdownMenu.Root>
+
                   {onToggleAnnotate && !replyTo ? (
                     <button
                       type="button"
@@ -710,7 +901,7 @@ export function CommentSidebar({
 
                   {draftShapes.length > 0 ? (
                     <span className="inline-flex items-center gap-1 rounded bg-canvas px-1.5 py-0.5 text-[11px] text-text-secondary">
-                      {draftShapes.length} drawn
+                      {draftShapes.length}
                       <button
                         type="button"
                         onClick={onClearDraftShapes}

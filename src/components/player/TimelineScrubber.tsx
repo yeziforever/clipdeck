@@ -1,12 +1,24 @@
 "use client";
 
+import { useState } from "react";
+import { Globe } from "lucide-react";
 import type { MockComment } from "@/lib/mock/data";
+import {
+  formatTimeDisplay,
+  type RationalFps,
+  type TimecodeDisplayMode,
+} from "@/lib/timecode";
 
 interface TimelineScrubberProps {
   currentTimeSec: number;
   durationSec: number;
   comments: MockComment[];
   activeCommentId: string | null;
+  fps?: RationalFps;
+  dropFrame?: boolean;
+  isVfr?: boolean;
+  displayMode?: TimecodeDisplayMode;
+  showPins?: boolean;
   loopInSec?: number | null;
   loopOutSec?: number | null;
   waveformPeaks?: number[];
@@ -20,6 +32,11 @@ export function TimelineScrubber({
   durationSec,
   comments,
   activeCommentId,
+  fps = { fpsNum: 30, fpsDen: 1 },
+  dropFrame = false,
+  isVfr = false,
+  displayMode = "smpte",
+  showPins = true,
   loopInSec = null,
   loopOutSec = null,
   waveformPeaks = [],
@@ -27,6 +44,8 @@ export function TimelineScrubber({
   onSeek,
   onSelectComment,
 }: TimelineScrubberProps) {
+  const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+
   const safeDuration = durationSec > 0 ? durationSec : 1;
   const progressPct = Math.min(
     100,
@@ -42,9 +61,24 @@ export function TimelineScrubber({
       ? Math.min(100, Math.max(0, (loopOutSec / safeDuration) * 100))
       : null;
 
-  const rootPinnedComments = comments.filter(
-    (c) => c.parentId === null && c.timecodeMs !== null
-  );
+  const rootPinnedComments = comments
+    .filter((c) => c.parentId === null && c.timecodeMs !== null)
+    .sort((a, b) => (a.timecodeMs ?? 0) - (b.timecodeMs ?? 0));
+
+  const hoveredIndex = hoveredPinId
+    ? rootPinnedComments.findIndex((c) => c.id === hoveredPinId)
+    : -1;
+  const hoveredComment =
+    hoveredIndex >= 0 ? rootPinnedComments[hoveredIndex] : null;
+  const hoveredPct = hoveredComment
+    ? Math.min(
+        99,
+        Math.max(
+          1,
+          ((hoveredComment.timecodeMs ?? 0) / 1000 / safeDuration) * 100
+        )
+      )
+    : 0;
 
   const handleBarInteraction = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -58,6 +92,50 @@ export function TimelineScrubber({
 
   return (
     <div className="relative px-3 pt-1">
+      {/* Hover Comment Preview Card Popover (Frame.io 1:1) */}
+      {showPins && hoveredComment ? (
+        <div
+          role="tooltip"
+          style={{
+            left: `clamp(160px, ${hoveredPct}%, calc(100% - 160px))`,
+          }}
+          className="animate-menu-in pointer-events-none absolute bottom-full z-30 mb-2.5 w-[310px] -translate-x-1/2 rounded-xl border border-border-strong bg-surface p-3.5 shadow-2xl"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cta text-[10px] font-bold text-cta-ink">
+                {hoveredComment.authorInitials}
+              </span>
+              <span className="truncate text-xs font-semibold text-text-primary">
+                {hoveredComment.authorName}
+              </span>
+              <span className="shrink-0 text-[11px] text-text-muted">
+                {hoveredComment.createdAt}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1 text-text-muted">
+              <span className="text-[11px] tabular-nums">
+                #{hoveredIndex + 1}
+              </span>
+              <Globe className="h-3 w-3 opacity-80" />
+            </div>
+          </div>
+
+          <p className="mt-2 line-clamp-5 whitespace-pre-wrap pl-8 text-xs leading-relaxed text-text-primary">
+            <span className="mr-1.5 inline-block rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-accent">
+              {formatTimeDisplay({
+                timeSec: (hoveredComment.timecodeMs ?? 0) / 1000,
+                fps,
+                dropFrame,
+                isVfr,
+                mode: displayMode,
+              })}
+            </span>
+            {hoveredComment.body}
+          </p>
+        </div>
+      ) : null}
+
       {/* Razor-Clean Scrub Track Flush at Top Edge */}
       <div
         role="slider"
@@ -127,37 +205,43 @@ export function TimelineScrubber({
       </div>
 
       {/* Comment Avatar Pins Rail Directly Below Track (Frame.io 1:1) */}
-      <div className="pointer-events-none relative mt-1 h-5">
-        {rootPinnedComments.map((comment) => {
-          const pct = Math.min(
-            99,
-            Math.max(
-              1,
-              ((comment.timecodeMs ?? 0) / 1000 / safeDuration) * 100
-            )
-          );
-          const isActive = comment.id === activeCommentId;
-          return (
-            <button
-              key={comment.id}
-              type="button"
-              onClick={() => onSelectComment(comment)}
-              title={`${comment.authorName}: ${comment.body}`}
-              aria-label={`Jump to comment by ${comment.authorName}`}
-              style={{ left: `${pct}%` }}
-              className={`pointer-events-auto absolute top-0 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full border text-[9px] font-bold shadow-sm transition-transform duration-150 hover:z-20 hover:scale-125 ${
-                isActive
-                  ? "z-10 scale-115 border-text-primary bg-cta text-cta-ink ring-2 ring-accent/50"
-                  : comment.isResolved
-                    ? "border-border-strong bg-surface text-text-muted"
-                    : "border-canvas bg-cta text-cta-ink"
-              }`}
-            >
-              {comment.authorInitials.slice(0, 2)}
-            </button>
-          );
-        })}
-      </div>
+      {showPins ? (
+        <div className="pointer-events-none relative mt-1 h-5">
+          {rootPinnedComments.map((comment) => {
+            const pct = Math.min(
+              99,
+              Math.max(
+                1,
+                ((comment.timecodeMs ?? 0) / 1000 / safeDuration) * 100
+              )
+            );
+            const isActive =
+              comment.id === activeCommentId || comment.id === hoveredPinId;
+            return (
+              <button
+                key={comment.id}
+                type="button"
+                onClick={() => onSelectComment(comment)}
+                onMouseEnter={() => setHoveredPinId(comment.id)}
+                onMouseLeave={() =>
+                  setHoveredPinId((prev) => (prev === comment.id ? null : prev))
+                }
+                aria-label={`Jump to comment by ${comment.authorName}`}
+                style={{ left: `${pct}%` }}
+                className={`pointer-events-auto absolute top-0 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full border text-[9px] font-bold shadow-sm transition-transform duration-150 hover:z-20 hover:scale-125 ${
+                  isActive
+                    ? "z-10 scale-115 border-text-primary bg-cta text-cta-ink ring-2 ring-accent/50"
+                    : comment.isResolved
+                      ? "border-border-strong bg-surface text-text-muted"
+                      : "border-canvas bg-cta text-cta-ink"
+                }`}
+              >
+                {comment.authorInitials.slice(0, 2)}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

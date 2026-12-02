@@ -2,14 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   ArrowLeft,
   ArrowUpRight,
   AudioWaveform,
+  Check,
   ChevronDown,
   Circle,
   Columns2,
+  Frame,
+  Image as ImageIcon,
+  MapPin,
   Maximize2,
   Minimize2,
   MousePointer2,
@@ -20,6 +25,8 @@ import {
   PenTool,
   Play,
   Repeat,
+  Scan,
+  Settings,
   Share2,
   SkipBack,
   SkipForward,
@@ -28,6 +35,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  ZoomIn,
 } from "lucide-react";
 import type { MockAsset, MockComment, ReviewStatus } from "@/lib/mock/data";
 import { computeRenderedVideoRect, type VideoRect } from "@/lib/projection";
@@ -89,6 +97,8 @@ export function ReviewPlayer({
   onPersistResolve,
 }: ReviewPlayerProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const workspaceIdParam = searchParams.get("workspaceId");
   const [selectedVersionId, setSelectedVersionId] = useState(
     asset.activeVersionId
   );
@@ -145,8 +155,19 @@ export function ReviewPlayer({
   const [loopOutSec, setLoopOutSec] = useState<number | null>(null);
   const [isLooping, setIsLooping] = useState(false);
   const [showWaveform, setShowWaveform] = useState(false);
+  const [showPins, setShowPins] = useState(true);
   const [showAnnotateBar, setShowAnnotateBar] = useState(false);
+  const [guideMode, setGuideMode] = useState<"off" | "safe" | "thirds">("off");
+  const [zoomLevel, setZoomLevel] = useState<"fit" | 1 | 1.5 | 2>("fit");
+  const [actionToast, setActionToast] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setActionToast(msg);
+    window.setTimeout(() => {
+      setActionToast((prev) => (prev === msg ? null : prev));
+    }, 2400);
+  }, []);
 
   // Deterministic lightweight 96-bar preview peaks (zero browser audio decoding OOM)
   const waveformPeaks = Array.from({ length: 96 }, (_, i) => {
@@ -471,8 +492,70 @@ export function ReviewPlayer({
     mode: displayMode,
   });
 
+  const handleDownloadStill = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `${asset.title.replace(/\.[^.]+$/, "")}-f${currentFrame}.png`;
+      a.click();
+      showToast("Still frame downloaded");
+    } catch {
+      showToast("Unable to export frame from cross-origin video");
+    }
+  }, [asset.title, currentFrame, showToast]);
+
+  const handleSetFrameAsThumb = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    try {
+      const maxEdge = 640;
+      const scale = Math.min(1, maxEdge / Math.max(video.videoWidth, video.videoHeight));
+      const cw = Math.max(2, Math.round((video.videoWidth * scale) / 2) * 2);
+      const ch = Math.max(2, Math.round((video.videoHeight * scale) / 2) * 2);
+      const canvas = document.createElement("canvas");
+      canvas.width = cw;
+      canvas.height = ch;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, cw, ch);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/webp", 0.84)
+      );
+      if (!blob) return;
+
+      if (workspaceIdParam) {
+        const res = await fetch(
+          `/api/uploads/${version.id}/poster?workspaceId=${encodeURIComponent(workspaceIdParam)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "image/webp" },
+            body: blob,
+          }
+        );
+        if (!res.ok) throw new Error("Failed to save thumbnail");
+      }
+      showToast("Frame set as clip thumbnail");
+    } catch {
+      showToast("Could not update thumbnail");
+    }
+  }, [version.id, workspaceIdParam, showToast]);
+
   const fpsNumeric = version.fpsDen > 0 ? version.fpsNum / version.fpsDen : 30;
   const fpsLabel = `${Number.isInteger(fpsNumeric) ? fpsNumeric : fpsNumeric.toFixed(2)} fps`;
+  const qualityHeight = Math.min(
+    videoDims.width || version.width,
+    videoDims.height || version.height
+  );
+  const qualityLabel = qualityHeight >= 1080 ? "1080p HD" : `${qualityHeight || 720}p HD`;
 
   if (isCompareMode && asset.versions.length > 1) {
     return (
@@ -659,8 +742,77 @@ export function ReviewPlayer({
                       "Video failed to load. Check fixture or signed URL."
                     )
                   }
+                  style={
+                    zoomLevel !== "fit"
+                      ? {
+                          transform: `scale(${zoomLevel})`,
+                          transition: "transform 180ms cubic-bezier(0.16,1,0.3,1)",
+                        }
+                      : {
+                          transition: "transform 180ms cubic-bezier(0.16,1,0.3,1)",
+                        }
+                  }
                   className="h-full w-full cursor-pointer object-contain"
                 />
+
+                {/* Real Pixel-Locked Safe Zone / Rule of Thirds Guides Overlay */}
+                {guideMode !== "off" && videoRect.width > 0 && videoRect.height > 0 ? (
+                  <svg
+                    aria-label={`Video guides: ${guideMode}`}
+                    style={{
+                      left: videoRect.left,
+                      top: videoRect.top,
+                      width: videoRect.width,
+                      height: videoRect.height,
+                    }}
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute z-10"
+                  >
+                    {guideMode === "safe" ? (
+                      <>
+                        <rect
+                          x="5"
+                          y="5"
+                          width="90"
+                          height="90"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="0.4"
+                          strokeDasharray="2 1.5"
+                          className="text-text-primary/60"
+                        />
+                        <rect
+                          x="10"
+                          y="10"
+                          width="80"
+                          height="80"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="0.4"
+                          className="text-accent/70"
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <line x1="33.33" y1="0" x2="33.33" y2="100" stroke="currentColor" strokeWidth="0.35" className="text-text-primary/50" />
+                        <line x1="66.66" y1="0" x2="66.66" y2="100" stroke="currentColor" strokeWidth="0.35" className="text-text-primary/50" />
+                        <line x1="0" y1="33.33" x2="100" y2="33.33" stroke="currentColor" strokeWidth="0.35" className="text-text-primary/50" />
+                        <line x1="0" y1="66.66" x2="100" y2="66.66" stroke="currentColor" strokeWidth="0.35" className="text-text-primary/50" />
+                      </>
+                    )}
+                  </svg>
+                ) : null}
+
+                {/* Subtle Action Toast */}
+                {actionToast ? (
+                  <div
+                    role="status"
+                    className="animate-menu-in absolute left-1/2 top-4 z-30 -translate-x-1/2 rounded-full border border-border-strong bg-surface/95 px-3.5 py-1.5 text-xs font-medium text-text-primary shadow-xl backdrop-blur-md"
+                  >
+                    {actionToast}
+                  </div>
+                ) : null}
 
                 {/* Centered Studio Play Button Overlay when paused */}
                 {!isPlaying && tool === "select" ? (
@@ -778,6 +930,11 @@ export function ReviewPlayer({
               durationSec={durationSec}
               comments={versionComments}
               activeCommentId={activeCommentId}
+              fps={fps}
+              dropFrame={version.dropFrame}
+              isVfr={version.isVfr}
+              displayMode={displayMode}
+              showPins={showPins}
               loopInSec={loopInSec}
               loopOutSec={loopOutSec}
               waveformPeaks={waveformPeaks}
@@ -957,6 +1114,157 @@ export function ReviewPlayer({
                 >
                   <AudioWaveform className="h-4 w-4" />
                 </button>
+
+                {/* Comment Pins Visibility Toggle (Frame.io MapPin) */}
+                <button
+                  type="button"
+                  onClick={() => setShowPins((prev) => !prev)}
+                  title={showPins ? "Hide timeline comment pins" : "Show timeline comment pins"}
+                  aria-label="Toggle timeline comment pins"
+                  aria-pressed={showPins}
+                  className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                    showPins
+                      ? "text-text-primary hover:bg-surface"
+                      : "text-text-muted hover:bg-surface hover:text-text-primary"
+                  }`}
+                >
+                  <MapPin className="h-4 w-4" />
+                </button>
+
+                {/* Player Settings Gear with HD Badge (Quality, Guides, Zoom, Set Frame as Thumb, Download Still) */}
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Player settings"
+                      title="Quality, Guides, Zoom & Frame Capture"
+                      className="relative flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+                    >
+                      <Settings className="h-4 w-4" />
+                      <span className="pointer-events-none absolute -right-0.5 top-0.5 rounded bg-cta px-1 py-[1px] text-[8px] font-bold leading-none text-cta-ink">
+                        HD
+                      </span>
+                    </button>
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content
+                      align="end"
+                      side="top"
+                      sideOffset={8}
+                      className="animate-menu-in z-50 min-w-[228px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                    >
+                      {/* Quality */}
+                      <div className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs text-text-primary">
+                        <span className="flex items-center gap-2">
+                          <Play className="h-3.5 w-3.5 text-text-secondary" />
+                          Quality
+                        </span>
+                        <span className="text-[11px] font-semibold text-text-secondary">
+                          {qualityLabel}
+                        </span>
+                      </div>
+
+                      <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+
+                      {/* Guides Submenu */}
+                      <DropdownMenu.Sub>
+                        <DropdownMenu.SubTrigger className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover">
+                          <span className="flex items-center gap-2">
+                            <Scan className="h-3.5 w-3.5 text-text-secondary" />
+                            Guides
+                          </span>
+                          <span className="text-[11px] capitalize text-text-muted">
+                            {guideMode === "off"
+                              ? "Off"
+                              : guideMode === "safe"
+                                ? "Safe Zones"
+                                : "Thirds"}
+                          </span>
+                        </DropdownMenu.SubTrigger>
+                        <DropdownMenu.Portal>
+                          <DropdownMenu.SubContent className="animate-menu-in z-50 min-w-[152px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl">
+                            {(
+                              [
+                                { id: "off", label: "Off" },
+                                { id: "safe", label: "Safe Zones (90/80%)" },
+                                { id: "thirds", label: "Rule of Thirds" },
+                              ] as const
+                            ).map((g) => (
+                              <DropdownMenu.Item
+                                key={g.id}
+                                onSelect={() => setGuideMode(g.id)}
+                                className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                              >
+                                <span>{g.label}</span>
+                                {guideMode === g.id ? (
+                                  <Check className="h-3.5 w-3.5 text-accent" />
+                                ) : null}
+                              </DropdownMenu.Item>
+                            ))}
+                          </DropdownMenu.SubContent>
+                        </DropdownMenu.Portal>
+                      </DropdownMenu.Sub>
+
+                      {/* Zoom Submenu */}
+                      <DropdownMenu.Sub>
+                        <DropdownMenu.SubTrigger className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover">
+                          <span className="flex items-center gap-2">
+                            <ZoomIn className="h-3.5 w-3.5 text-text-secondary" />
+                            Zoom
+                          </span>
+                          <span className="text-[11px] text-text-muted">
+                            {zoomLevel === "fit" ? "Fit" : `${zoomLevel * 100}%`}
+                          </span>
+                        </DropdownMenu.SubTrigger>
+                        <DropdownMenu.Portal>
+                          <DropdownMenu.SubContent className="animate-menu-in z-50 min-w-[132px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl">
+                            {(
+                              [
+                                { id: "fit", label: "Fit" },
+                                { id: 1, label: "100%" },
+                                { id: 1.5, label: "150%" },
+                                { id: 2, label: "200%" },
+                              ] as const
+                            ).map((z) => (
+                              <DropdownMenu.Item
+                                key={String(z.id)}
+                                onSelect={() => setZoomLevel(z.id)}
+                                className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                              >
+                                <span>{z.label}</span>
+                                {zoomLevel === z.id ? (
+                                  <Check className="h-3.5 w-3.5 text-accent" />
+                                ) : null}
+                              </DropdownMenu.Item>
+                            ))}
+                          </DropdownMenu.SubContent>
+                        </DropdownMenu.Portal>
+                      </DropdownMenu.Sub>
+
+                      <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+
+                      {/* Set Frame as Thumb */}
+                      {!guestMode ? (
+                        <DropdownMenu.Item
+                          onSelect={() => void handleSetFrameAsThumb()}
+                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
+                        >
+                          <Frame className="h-3.5 w-3.5 text-text-secondary" />
+                          Set Frame as Thumb
+                        </DropdownMenu.Item>
+                      ) : null}
+
+                      {/* Download Still */}
+                      <DropdownMenu.Item
+                        onSelect={handleDownloadStill}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5 text-text-secondary" />
+                        Download Still
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
 
                 <button
                   type="button"

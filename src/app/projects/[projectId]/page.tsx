@@ -34,6 +34,7 @@ import {
   type ActivityNotification,
 } from "@/components/shell/GlobalIconRail";
 import { ProjectSidebar } from "@/components/shell/ProjectSidebar";
+import { PromptDialog } from "@/components/shell/PromptDialog";
 import {
   TopBar,
   type GridAppearance,
@@ -196,6 +197,10 @@ export default function ProjectPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [renameTargetAsset, setRenameTargetAsset] = useState<MockAsset | null>(
+    null
+  );
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(
     null
   );
@@ -765,9 +770,13 @@ export default function ProjectPage() {
     ]);
   };
 
-  const handleRenameAsset = async (asset: MockAsset) => {
-    const nextTitle = window.prompt("Rename clip", asset.title)?.trim();
-    if (!nextTitle || nextTitle === asset.title) return;
+  const handleRenameAsset = (asset: MockAsset) => {
+    setRenameTargetAsset(asset);
+  };
+
+  const handleConfirmRenameAsset = async (nextTitle: string) => {
+    if (!renameTargetAsset || nextTitle === renameTargetAsset.title) return;
+    const asset = renameTargetAsset;
     setAssets((prev) =>
       prev.map((a) => (a.id === asset.id ? { ...a, title: nextTitle } : a))
     );
@@ -930,8 +939,11 @@ export default function ProjectPage() {
     }
   };
 
-  const handleCreateProject = async () => {
-    const name = window.prompt("New project name")?.trim();
+  const handleCreateProject = () => {
+    setNewProjectOpen(true);
+  };
+
+  const handleConfirmCreateProject = async (name: string) => {
     if (!name) return;
     if (isLiveUuid && workspaceId) {
       const res = await fetch("/api/projects", {
@@ -1310,6 +1322,28 @@ export default function ProjectPage() {
         open={newFolderOpen}
         onOpenChange={setNewFolderOpen}
         onCreateFolder={handleCreateFolder}
+      />
+
+      <PromptDialog
+        open={newProjectOpen}
+        onOpenChange={setNewProjectOpen}
+        title="Create New Project"
+        description="Organize your review clips, versions, and share links into a dedicated project."
+        placeholder="e.g. Q4 Brand Campaign"
+        confirmLabel="Create Project"
+        onConfirm={(name) => void handleConfirmCreateProject(name)}
+      />
+
+      <PromptDialog
+        open={renameTargetAsset !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenameTargetAsset(null);
+        }}
+        title="Rename Clip"
+        placeholder="Enter clip name"
+        initialValue={renameTargetAsset?.title ?? ""}
+        confirmLabel="Rename"
+        onConfirm={(nextTitle) => void handleConfirmRenameAsset(nextTitle)}
       />
 
       <UploadQueueDrawer

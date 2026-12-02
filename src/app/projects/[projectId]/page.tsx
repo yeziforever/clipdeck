@@ -939,6 +939,12 @@ export default function ProjectPage() {
           showDeleted={showDeleted}
           showShareLinks={showShareLinks}
           shareLinkCount={shareLinksList.filter((l) => !l.revokedAt).length}
+          storageUsedBytes={assets.reduce((acc, asset) => {
+            const active =
+              asset.versions.find((v) => v.id === asset.activeVersionId) ??
+              asset.versions[0];
+            return acc + (active?.sizeBytes ?? 0);
+          }, 0)}
           onSelectFolder={(folderId) => {
             setShowDeleted(false);
             setShowShareLinks(false);

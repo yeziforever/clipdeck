@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { MockProject } from "@/lib/mock/data";
+import { formatBytes } from "@/lib/mock/data";
 
 interface ProjectSidebarProps {
   project: MockProject;
@@ -22,6 +23,8 @@ interface ProjectSidebarProps {
   showDeleted: boolean;
   showShareLinks?: boolean;
   shareLinkCount?: number;
+  storageUsedBytes?: number;
+  storageQuotaBytes?: number;
   onSelectFolder: (folderId: string | null) => void;
   onSelectDeleted: () => void;
   onSelectShareLinks?: () => void;
@@ -36,6 +39,8 @@ export function ProjectSidebar({
   showDeleted,
   showShareLinks = false,
   shareLinkCount = 0,
+  storageUsedBytes = 0,
+  storageQuotaBytes = 10 * 1024 * 1024 * 1024,
   onSelectFolder,
   onSelectDeleted,
   onSelectShareLinks,
@@ -255,16 +260,27 @@ export function ProjectSidebar({
           </button>
         </div>
 
-        {/* Subtle Proxy Quota Bar */}
+        {/* Live Storage Quota Bar */}
         <div className="border-t border-border-subtle px-3.5 py-3">
           <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
             <span className="text-text-muted">Storage</span>
             <span className="font-medium tabular-nums text-text-secondary">
-              0.84 / 10 GB
+              {formatBytes(storageUsedBytes)} / {formatBytes(storageQuotaBytes)}
             </span>
           </div>
           <div className="h-1 w-full overflow-hidden rounded-full bg-surface">
-            <div className="progress-gradient h-full w-[8.4%] rounded-full" />
+            <div
+              className="progress-gradient h-full rounded-full transition-[width] duration-300"
+              style={{
+                width: `${Math.min(
+                  100,
+                  Math.max(
+                    storageUsedBytes > 0 ? 2 : 0,
+                    (storageUsedBytes / Math.max(1, storageQuotaBytes)) * 100
+                  )
+                )}%`,
+              }}
+            />
           </div>
         </div>
       </div>

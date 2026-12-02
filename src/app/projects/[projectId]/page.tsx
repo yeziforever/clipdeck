@@ -10,6 +10,11 @@ import {
   type ReviewStatus,
 } from "@/lib/mock/data";
 import { AssetGrid } from "@/components/grid/AssetGrid";
+import {
+  CanvasContextMenu,
+  NewFolderDialog,
+  type ContextMenuPosition,
+} from "@/components/grid/CanvasContextMenu";
 import { ShareModal } from "@/components/share/ShareModal";
 import { ProjectSidebar } from "@/components/shell/ProjectSidebar";
 import { TopBar } from "@/components/shell/TopBar";
@@ -72,6 +77,11 @@ export default function ProjectPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [shareOpen, setShareOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadFolderMode, setUploadFolderMode] = useState(false);
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(
+    null
+  );
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -261,6 +271,34 @@ export default function ProjectPage() {
     setSearchQuery("");
   };
 
+  const handleCreateFolder = async (folderName: string) => {
+    if (isLiveUuid && workspaceId) {
+      const res = await fetch(`/api/projects/${projectId}/folders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          name: folderName,
+          parentId: selectedFolderId,
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error ?? `Failed to create folder (${res.status})`);
+      }
+      await loadLiveProject();
+      return;
+    }
+
+    setProject((prev) => ({
+      ...prev,
+      folders: [
+        ...prev.folders,
+        { id: `folder-${Date.now()}`, name: folderName, assetCount: 0 },
+      ],
+    }));
+  };
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas">
       <TopBar
@@ -276,7 +314,10 @@ export default function ProjectPage() {
         onSearchChange={setSearchQuery}
         onStatusFilterChange={setStatusFilter}
         onSortChange={setSortBy}
-        onOpenUploadModal={() => setUploadOpen(true)}
+        onOpenUploadModal={() => {
+          setUploadFolderMode(false);
+          setUploadOpen(true);
+        }}
         onOpenShareModal={() => setShareOpen(true)}
         searchInputRef={searchInputRef}
       />
@@ -295,7 +336,19 @@ export default function ProjectPage() {
           onOpenShareModal={() => setShareOpen(true)}
         />
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main
+          onContextMenu={(e) => {
+            if (
+              e.target instanceof HTMLElement &&
+              (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")
+            ) {
+              return;
+            }
+            e.preventDefault();
+            setContextMenu({ x: e.clientX, y: e.clientY });
+          }}
+          className="flex min-w-0 flex-1 flex-col overflow-hidden"
+        >
           <AssetGrid
             assets={filteredAssets}
             selectedIds={selectedIds}
@@ -331,12 +384,33 @@ export default function ProjectPage() {
         </main>
       </div>
 
+      <CanvasContextMenu
+        position={contextMenu}
+        onClose={() => setContextMenu(null)}
+        onUploadAsset={() => {
+          setUploadFolderMode(false);
+          setUploadOpen(true);
+        }}
+        onUploadFolder={() => {
+          setUploadFolderMode(true);
+          setUploadOpen(true);
+        }}
+        onNewFolder={() => setNewFolderOpen(true)}
+      />
+
+      <NewFolderDialog
+        open={newFolderOpen}
+        onOpenChange={setNewFolderOpen}
+        onCreateFolder={handleCreateFolder}
+      />
+
       <UploadModal
         open={uploadOpen}
         onOpenChange={setUploadOpen}
         workspaceId={isLiveUuid ? workspaceId : null}
         projectId={projectId}
         folderId={selectedFolderId}
+        folderMode={uploadFolderMode}
         onUploaded={() => void loadLiveProject()}
       />
 

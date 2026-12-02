@@ -12,6 +12,7 @@ interface UploadModalProps {
   workspaceId: string | null;
   projectId: string;
   folderId: string | null;
+  folderMode?: boolean;
   onUploaded: () => void;
 }
 
@@ -47,6 +48,7 @@ export function UploadModal({
   workspaceId,
   projectId,
   folderId,
+  folderMode = false,
   onUploaded,
 }: UploadModalProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -214,10 +216,12 @@ export function UploadModal({
           <div className="flex items-start justify-between gap-3">
             <div>
               <Dialog.Title className="text-sm font-semibold text-text-primary">
-                Upload Clip
+                {folderMode ? "Upload Folder" : "Upload Clip"}
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-xs text-text-secondary">
-                Faststart H.264 `.mp4` uploads directly via 16 MiB multipart chunks.
+                {folderMode
+                  ? "Select a folder containing faststart H.264 .mp4 clips."
+                  : "Faststart H.264 .mp4 uploads directly via 16 MiB multipart chunks."}
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -245,7 +249,21 @@ export function UploadModal({
               <input
                 type="file"
                 accept="video/mp4,.mp4"
-                onChange={(e) => void handleFileChange(e.target.files?.[0] ?? null)}
+                multiple={folderMode}
+                {...(folderMode
+                  ? ({ webkitdirectory: "", directory: "" } as Record<
+                      string,
+                      string
+                    >)
+                  : {})}
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  const firstMp4 =
+                    files.find((f) => f.name.toLowerCase().endsWith(".mp4")) ??
+                    files[0] ??
+                    null;
+                  void handleFileChange(firstMp4);
+                }}
                 className="sr-only"
               />
             </label>

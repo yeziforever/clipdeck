@@ -8,7 +8,7 @@
 ---
 
 ## Implemented Routes (Complete V1 + Live Frontend)
-- **UI:** `/` (auth redirect), `/login` (Sign-In / Sign-Up + auto workspace/project provisioning), `/projects/[projectId]` (live DB + demo fallback + UploadModal + ShareModal), `/review/[assetId]` (live DB + HTTP Range 206 streaming + Postgres comments/annotations), `/s/[token]` (live guest password gate + cookie session + demo fallback)
+- **UI:** `/` (auth redirect), `/login` (Sign-In / Sign-Up + auto workspace/project provisioning), `/projects/[projectId]` (live DB + demo fallback + UploadModal + ShareModal + right-click `CanvasContextMenu` for Upload Clip / Upload Folder / New Folder), `/review/[assetId]` (live DB + HTTP Range 206 streaming + Postgres comments/annotations), `/s/[token]` (live guest password gate + cookie session + demo fallback)
 - **Auth & Core:** `/api/auth/[...all]`, `/api/workspaces`, `/api/projects`, `/api/projects/[projectId]/folders`, `/api/health`
 - **Uploads & Local Media:** `/api/uploads/init`, `/api/uploads/[versionId]/parts`, `/complete`, `/abort`, `/api/local-storage/part`, `/api/local-storage/object`
 - **Review & Comments:** `/api/projects/[projectId]/assets`, `GET/PATCH/DELETE /api/assets/[assetId]`, `/api/assets/[assetId]/restore`, `/api/media/sign`, `/api/versions/[versionId]/comments`, `/api/comments/[commentId]`

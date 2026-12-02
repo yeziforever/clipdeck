@@ -64,6 +64,7 @@ interface ReviewPlayerProps {
 }
 
 const SPEED_OPTIONS = [0.5, 1, 1.5, 2] as const;
+const DEMO_COMMENTS_STORAGE_KEY = "clipdeck_demo_comments_v1";
 
 export function ReviewPlayer({
   asset,
@@ -84,6 +85,37 @@ export function ReviewPlayer({
   );
   const [comments, setComments] = useState<MockComment[]>(initialComments);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+
+  // In demo mode (no DB persistence callback), hydrate & sync comments with localStorage so reloads keep timeline pins
+  useEffect(() => {
+    if (onPersistComment) return;
+    try {
+      const raw = window.localStorage.getItem(DEMO_COMMENTS_STORAGE_KEY);
+      if (raw) {
+        const stored = JSON.parse(raw) as MockComment[];
+        if (Array.isArray(stored) && stored.length > 0) {
+          setComments(stored);
+        }
+      }
+    } catch {
+      // Ignore malformed localStorage
+    }
+  }, [onPersistComment]);
+
+  const persistDemoComments = useCallback(
+    (next: MockComment[]) => {
+      if (onPersistComment) return;
+      try {
+        window.localStorage.setItem(
+          DEMO_COMMENTS_STORAGE_KEY,
+          JSON.stringify(next)
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    },
+    [onPersistComment]
+  );
 
   // Playback state
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -308,7 +340,11 @@ export function ReviewPlayer({
       createdAt: "Just now",
     };
 
-    setComments((prev) => [...prev, newComment]);
+    setComments((prev) => {
+      const next = [...prev, newComment];
+      persistDemoComments(next);
+      return next;
+    });
     setDraftShapes([]);
     setTool("select");
     if (!input.parentId) {
@@ -319,11 +355,13 @@ export function ReviewPlayer({
   const handleToggleResolve = (commentId: string) => {
     const target = comments.find((c) => c.id === commentId);
     const nextResolved = !(target?.isResolved ?? false);
-    setComments((prev) =>
-      prev.map((c) =>
+    setComments((prev) => {
+      const next = prev.map((c) =>
         c.id === commentId ? { ...c, isResolved: nextResolved } : c
-      )
-    );
+      );
+      persistDemoComments(next);
+      return next;
+    });
     void onPersistResolve?.(commentId, nextResolved);
   };
 

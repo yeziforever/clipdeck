@@ -131,6 +131,11 @@ export async function listProjectAssets(params: {
       : isNull(assets.deletedAt),
   ];
 
+  // Hide in-flight uploads that don't have a completed version yet (the inline upload progress card represents them)
+  if (!params.includeDeleted) {
+    conditions.push(isNotNull(assets.activeVersionId));
+  }
+
   if (params.folderId) conditions.push(eq(assets.folderId, params.folderId));
   if (params.status) conditions.push(eq(assets.reviewStatus, params.status));
   if (params.search?.trim()) {

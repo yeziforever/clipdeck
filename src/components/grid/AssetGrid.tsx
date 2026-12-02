@@ -143,9 +143,11 @@ export function AssetGrid({
     );
   }
 
-  const activeUploads = uploadingItems.filter(
-    (item) => item.status === "probing" || item.status === "uploading"
-  );
+  const activeUploads = isDeletedView
+    ? []
+    : uploadingItems.filter(
+        (item) => item.status === "probing" || item.status === "uploading"
+      );
 
   if (assets.length === 0 && activeUploads.length === 0) {
     return (

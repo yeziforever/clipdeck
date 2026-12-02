@@ -11,8 +11,11 @@ import {
   Maximize2,
   Minimize2,
   MousePointer2,
+  PanelRightClose,
+  PanelRightOpen,
   Pause,
   Pencil,
+  PenTool,
   Play,
   Repeat,
   Share2,
@@ -90,6 +93,7 @@ export function ReviewPlayer({
   );
   const [comments, setComments] = useState<MockComment[]>(initialComments);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // In demo mode (no DB persistence callback), hydrate & sync comments with localStorage so reloads keep timeline pins
   useEffect(() => {
@@ -136,7 +140,8 @@ export function ReviewPlayer({
   const [loopInSec, setLoopInSec] = useState<number | null>(null);
   const [loopOutSec, setLoopOutSec] = useState<number | null>(null);
   const [isLooping, setIsLooping] = useState(false);
-  const [showWaveform, setShowWaveform] = useState(true);
+  const [showWaveform, setShowWaveform] = useState(false);
+  const [showAnnotateBar, setShowAnnotateBar] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
 
   // Deterministic lightweight 96-bar preview peaks (zero browser audio decoding OOM)
@@ -189,7 +194,7 @@ export function ReviewPlayer({
     const observer = new ResizeObserver(() => recomputeRect());
     observer.observe(container);
     return () => observer.disconnect();
-  }, [recomputeRect, isPseudoFullscreen]);
+  }, [recomputeRect, isPseudoFullscreen, sidebarOpen]);
 
   // rVFC frame-accurate mediaTime tracking (with rAF fallback)
   useEffect(() => {
@@ -244,13 +249,19 @@ export function ReviewPlayer({
     }
   }, []);
 
-  const handleSeek = useCallback((timeSec: number) => {
-    const video = videoRef.current;
-    if (!video) return;
-    const clamped = Math.max(0, Math.min(video.duration || durationSec, timeSec));
-    video.currentTime = clamped;
-    setCurrentTimeSec(clamped);
-  }, [durationSec]);
+  const handleSeek = useCallback(
+    (timeSec: number) => {
+      const video = videoRef.current;
+      if (!video) return;
+      const clamped = Math.max(
+        0,
+        Math.min(video.duration || durationSec, timeSec)
+      );
+      video.currentTime = clamped;
+      setCurrentTimeSec(clamped);
+    },
+    [durationSec]
+  );
 
   const handleStepFrame = useCallback(
     (delta: number) => {
@@ -293,7 +304,6 @@ export function ReviewPlayer({
   }, []);
 
   const handleToggleFullscreen = useCallback(() => {
-    // Use CSS pseudo-fullscreen so custom SVG annotations stay pixel-locked on all browsers (including iOS Safari)
     setIsPseudoFullscreen((prev) => !prev);
   }, []);
 
@@ -400,6 +410,7 @@ export function ReviewPlayer({
     });
     setDraftShapes([]);
     setTool("select");
+    setShowAnnotateBar(false);
     if (!input.parentId) {
       setActiveCommentId(newComment.id);
     }
@@ -416,6 +427,19 @@ export function ReviewPlayer({
       return next;
     });
     void onPersistResolve?.(commentId, nextResolved);
+  };
+
+  const handleToggleAnnotate = () => {
+    setShowAnnotateBar((prev) => {
+      const next = !prev;
+      if (next && tool === "select") {
+        setTool("freehand");
+        videoRef.current?.pause();
+      } else if (!next) {
+        setTool("select");
+      }
+      return next;
+    });
   };
 
   const activeComment = versionComments.find((c) => c.id === activeCommentId);
@@ -443,6 +467,9 @@ export function ReviewPlayer({
     mode: displayMode,
   });
 
+  const fpsNumeric = version.fpsDen > 0 ? version.fpsNum / version.fpsDen : 30;
+  const fpsLabel = `${Number.isInteger(fpsNumeric) ? fpsNumeric : fpsNumeric.toFixed(2)} fps`;
+
   if (isCompareMode && asset.versions.length > 1) {
     return (
       <VersionComparePlayer
@@ -460,20 +487,20 @@ export function ReviewPlayer({
           : "flex h-full min-h-0 flex-col bg-canvas"
       }
     >
-      {/* Top Player Bar */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-sidebar px-4">
-        <div className="flex min-w-0 items-center gap-3">
+      {/* Sleek Top Player Header */}
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-sidebar px-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           {!guestMode ? (
             <Link
               href={backHref ?? `/projects/${asset.projectId}`}
               aria-label="Back to project grid"
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+              className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
           ) : null}
 
-          <h1 className="truncate text-xs font-semibold text-text-primary sm:text-[13px]">
+          <h1 className="truncate text-[13px] font-semibold text-text-primary">
             {asset.title}
           </h1>
 
@@ -486,7 +513,7 @@ export function ReviewPlayer({
               setActiveCommentId(null);
               setDraftShapes([]);
             }}
-            className="rounded border border-border-subtle bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-text-primary focus:border-accent focus:outline-none"
+            className="rounded-md border border-border-subtle bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-text-primary focus:border-accent focus:outline-none"
           >
             {asset.versions.map((v) => (
               <option key={v.id} value={v.id} className="bg-surface">
@@ -499,7 +526,7 @@ export function ReviewPlayer({
             <button
               type="button"
               onClick={() => setIsCompareMode(true)}
-              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-border-subtle bg-surface px-2.5 text-[11px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
             >
               <Columns2 className="h-3.5 w-3.5 text-accent" />
               Compare
@@ -513,7 +540,7 @@ export function ReviewPlayer({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <StatusPill
             status={reviewStatus}
             readOnly={guestMode}
@@ -530,26 +557,43 @@ export function ReviewPlayer({
             <button
               type="button"
               onClick={onOpenShareModal}
-              className="inline-flex h-7 items-center gap-1.5 rounded-md bg-cta px-2.5 text-xs font-semibold text-cta-ink hover:bg-cta-hover"
+              className="inline-flex h-7 items-center gap-1.5 rounded-md bg-cta px-3 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
             >
               <Share2 className="h-3.5 w-3.5" />
               Share
             </button>
           ) : null}
+
+          <button
+            type="button"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            aria-label={sidebarOpen ? "Hide comments panel" : "Show comments panel"}
+            title={sidebarOpen ? "Hide panel" : "Show panel"}
+            className="hidden h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary lg:flex"
+          >
+            {sidebarOpen ? (
+              <PanelRightClose className="h-4 w-4" />
+            ) : (
+              <PanelRightOpen className="h-4 w-4" />
+            )}
+          </button>
         </div>
       </header>
 
-      {/* Main Split: Theatre + Comment Sidebar */}
+      {/* Main Split: Video Theatre + Comments/Fields Sidebar */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         {/* Left/Center Video Theatre */}
-        <section className="flex min-h-[420px] shrink-0 flex-col bg-canvas lg:min-h-0 lg:flex-1 lg:shrink">
-          {/* Canvas Area */}
+        <section className="flex min-h-[420px] shrink-0 flex-col bg-media lg:min-h-0 lg:flex-1 lg:shrink">
+          {/* Cinema Canvas Area */}
           <div
             ref={theatreRef}
             className="relative flex min-h-[320px] flex-1 items-center justify-center overflow-hidden bg-media"
           >
             {mediaError ? (
-              <div role="alert" className="rounded-lg bg-danger-bg px-4 py-3 text-xs text-danger-fg">
+              <div
+                role="alert"
+                className="rounded-lg bg-danger-bg px-4 py-3 text-xs text-danger-fg"
+              >
                 {mediaError}
               </div>
             ) : (
@@ -557,7 +601,7 @@ export function ReviewPlayer({
                 <video
                   ref={videoRef}
                   src={version.videoUrl}
-                  poster={version.posterUrl}
+                  poster={version.posterUrl || undefined}
                   playsInline
                   preload="metadata"
                   onClick={tool === "select" ? handleTogglePlay : undefined}
@@ -573,10 +617,24 @@ export function ReviewPlayer({
                   onPlay={() => setIsPlaying(true)}
                   onPause={() => setIsPlaying(false)}
                   onError={() =>
-                    setMediaError("Video failed to load. Check fixture or signed URL.")
+                    setMediaError(
+                      "Video failed to load. Check fixture or signed URL."
+                    )
                   }
-                  className="h-full w-full object-contain"
+                  className="h-full w-full cursor-pointer object-contain"
                 />
+
+                {/* Centered Studio Play Button Overlay when paused */}
+                {!isPlaying && tool === "select" ? (
+                  <button
+                    type="button"
+                    onClick={handleTogglePlay}
+                    aria-label="Play video"
+                    className="group/play absolute left-1/2 top-1/2 z-10 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border-strong/70 bg-canvas/70 text-text-primary shadow-2xl backdrop-blur-md transition-all duration-150 hover:scale-105 hover:bg-canvas/90"
+                  >
+                    <Play className="ml-0.5 h-6 w-6 fill-current" />
+                  </button>
+                ) : null}
 
                 <AnnotationCanvas
                   videoRect={videoRect}
@@ -591,12 +649,92 @@ export function ReviewPlayer({
                     setDraftShapes((prev) => [...prev, shape])
                   }
                 />
+
+                {/* Floating On-Demand Annotation Toolbar */}
+                {showAnnotateBar || tool !== "select" || draftShapes.length > 0 ? (
+                  <div
+                    role="toolbar"
+                    aria-label="Annotation tools"
+                    className="animate-menu-in absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border-strong bg-sidebar/95 px-2.5 py-1.5 shadow-2xl backdrop-blur-md"
+                  >
+                    {(
+                      [
+                        { id: "select", icon: MousePointer2, label: "Pointer" },
+                        { id: "freehand", icon: Pencil, label: "Freehand" },
+                        { id: "arrow", icon: ArrowUpRight, label: "Arrow" },
+                        { id: "rect", icon: Square, label: "Rectangle" },
+                        { id: "ellipse", icon: Circle, label: "Ellipse" },
+                      ] as const
+                    ).map(({ id, icon: Icon, label }) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setTool(id)}
+                        title={label}
+                        aria-label={label}
+                        aria-pressed={tool === id}
+                        className={`flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+                          tool === id
+                            ? "bg-accent text-accent-ink"
+                            : "text-text-secondary hover:bg-surface hover:text-text-primary"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                      </button>
+                    ))}
+
+                    <div className="mx-1 h-4 w-px bg-border-subtle" />
+
+                    {ANNOTATION_COLORS.map((swatch) => (
+                      <button
+                        key={swatch}
+                        type="button"
+                        onClick={() => setColor(swatch)}
+                        aria-label={`Color ${swatch}`}
+                        aria-pressed={color === swatch}
+                        style={{ backgroundColor: swatch }}
+                        className={`h-4 w-4 rounded-full transition-transform ${
+                          color === swatch
+                            ? "scale-115 ring-2 ring-text-primary ring-offset-1 ring-offset-sidebar"
+                            : "opacity-75 hover:opacity-100"
+                        }`}
+                      />
+                    ))}
+
+                    {draftShapes.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftShapes((prev) => prev.slice(0, -1))
+                        }
+                        title="Undo last shape"
+                        aria-label="Undo last shape"
+                        className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-full text-text-secondary hover:bg-surface hover:text-text-primary"
+                      >
+                        <Undo2 className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAnnotateBar(false);
+                        setTool("select");
+                      }}
+                      title="Close drawing toolbar"
+                      aria-label="Close drawing toolbar"
+                      className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-full text-text-muted hover:bg-surface hover:text-text-primary"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ) : null}
               </>
             )}
           </div>
 
-          {/* Timeline Scrubber */}
-          <div className="border-t border-border-subtle bg-sidebar">
+          {/* Sleek Timeline & Minimal Transport Bar */}
+          <div className="border-t border-border-subtle bg-canvas">
             <TimelineScrubber
               currentTimeSec={currentTimeSec}
               durationSec={durationSec}
@@ -610,32 +748,91 @@ export function ReviewPlayer({
               onSelectComment={handleSelectComment}
             />
 
-            {/* Transport & Annotation Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-2.5 pt-1">
-              {/* Left: Transport Controls */}
-              <div className="flex items-center gap-1.5">
+            {/* 3-Zone Studio Transport Bar */}
+            <div className="grid grid-cols-3 items-center gap-2 px-3 pb-2.5 pt-1">
+              {/* Left: Play, Loop, Speed, Mute */}
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={handleTogglePlay}
                   aria-label={isPlaying ? "Pause" : "Play"}
-                  className="flex h-8 w-8 items-center justify-center rounded-md bg-surface text-text-primary hover:bg-surface-hover"
+                  className="flex h-8 w-8 items-center justify-center rounded-md text-text-primary transition-colors hover:bg-surface"
                 >
                   {isPlaying ? (
                     <Pause className="h-4 w-4" />
                   ) : (
-                    <Play className="h-4 w-4" />
+                    <Play className="h-4 w-4 fill-current" />
                   )}
                 </button>
 
                 <button
                   type="button"
+                  onClick={() => setIsLooping((prev) => !prev)}
+                  title="Toggle Loop Range"
+                  aria-label="Toggle loop range"
+                  aria-pressed={isLooping}
+                  className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                    isLooping
+                      ? "bg-accent-soft text-accent"
+                      : "text-text-secondary hover:bg-surface hover:text-text-primary"
+                  }`}
+                >
+                  <Repeat className="h-3.5 w-3.5" />
+                </button>
+
+                <select
+                  aria-label="Playback speed"
+                  value={playbackRate}
+                  onChange={(e) => {
+                    const rate = Number(e.target.value);
+                    setPlaybackRate(rate);
+                    if (videoRef.current) videoRef.current.playbackRate = rate;
+                  }}
+                  className="h-7 rounded-md bg-transparent px-1.5 font-mono text-[11px] font-medium text-text-secondary transition-colors hover:bg-surface hover:text-text-primary focus:outline-none"
+                >
+                  {SPEED_OPTIONS.map((r) => (
+                    <option key={r} value={r} className="bg-surface">
+                      {r.toFixed(1)}×
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  aria-label={isMuted ? "Unmute" : "Mute"}
+                  className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+                >
+                  {isMuted ? (
+                    <VolumeX className="h-4 w-4" />
+                  ) : (
+                    <Volume2 className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+
+              {/* Center: Crisp Frame Step + Timecode */}
+              <div className="flex items-center justify-center gap-1">
+                <button
+                  type="button"
                   onClick={() => handleStepFrame(-1)}
                   title="Previous frame (←)"
                   aria-label="Step back 1 frame"
-                  className="flex h-8 items-center gap-0.5 rounded-md bg-surface px-2 font-mono text-[11px] text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
                 >
                   <SkipBack className="h-3.5 w-3.5" />
-                  -1f
+                </button>
+
+                <button
+                  type="button"
+                  onClick={cycleDisplayMode}
+                  title="Click to toggle SMPTE / Frames / Seconds"
+                  className="rounded-md px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-text-primary transition-colors hover:bg-surface"
+                >
+                  {formattedCurrentTime}
+                  <span className="ml-1.5 hidden text-[11px] text-text-muted sm:inline">
+                    / {formattedTotalTime}
+                  </span>
                 </button>
 
                 <button
@@ -643,97 +840,36 @@ export function ReviewPlayer({
                   onClick={() => handleStepFrame(1)}
                   title="Next frame (→)"
                   aria-label="Step forward 1 frame"
-                  className="flex h-8 items-center gap-0.5 rounded-md bg-surface px-2 font-mono text-[11px] text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
                 >
-                  +1f
                   <SkipForward className="h-3.5 w-3.5" />
                 </button>
+              </div>
 
+              {/* Right: Annotate, In/Out, Waveform, Fullscreen */}
+              <div className="flex items-center justify-end gap-1">
                 <button
                   type="button"
-                  onClick={cycleDisplayMode}
-                  title="Click to toggle SMPTE / Frames / Seconds"
-                  className="ml-1 rounded-md bg-surface px-2.5 py-1.5 font-mono text-[11px] tabular-nums text-text-primary hover:bg-surface-hover"
+                  onClick={handleToggleAnnotate}
+                  title="Draw annotation"
+                  aria-label="Toggle drawing tools"
+                  aria-pressed={showAnnotateBar || tool !== "select"}
+                  className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                    showAnnotateBar || tool !== "select"
+                      ? "bg-accent-soft text-accent"
+                      : "text-text-secondary hover:bg-surface hover:text-text-primary"
+                  }`}
                 >
-                  {formattedCurrentTime}{" "}
-                  <span className="text-text-muted">/ {formattedTotalTime}</span>
+                  <PenTool className="h-3.5 w-3.5" />
                 </button>
-              </div>
 
-              {/* Center: Annotation Tools */}
-              <div
-                role="toolbar"
-                aria-label="Annotation tools"
-                className="flex items-center gap-1 rounded-md border border-border-subtle bg-surface p-1"
-              >
-                {(
-                  [
-                    { id: "select", icon: MousePointer2, label: "Pointer" },
-                    { id: "freehand", icon: Pencil, label: "Freehand" },
-                    { id: "arrow", icon: ArrowUpRight, label: "Arrow" },
-                    { id: "rect", icon: Square, label: "Rectangle" },
-                    { id: "ellipse", icon: Circle, label: "Ellipse" },
-                  ] as const
-                ).map(({ id, icon: Icon, label }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setTool(id)}
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={tool === id}
-                    className={`flex h-6 w-6 items-center justify-center rounded transition-colors ${
-                      tool === id
-                        ? "bg-accent text-accent-ink"
-                        : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" />
-                  </button>
-                ))}
-
-                <div className="mx-1 h-4 w-px bg-border-subtle" />
-
-                {ANNOTATION_COLORS.map((swatch) => (
-                  <button
-                    key={swatch}
-                    type="button"
-                    onClick={() => setColor(swatch)}
-                    aria-label={`Color ${swatch}`}
-                    aria-pressed={color === swatch}
-                    style={{ backgroundColor: swatch }}
-                    className={`h-4 w-4 rounded-full transition-transform ${
-                      color === swatch
-                        ? "scale-110 ring-2 ring-text-primary ring-offset-1 ring-offset-surface"
-                        : "opacity-75 hover:opacity-100"
-                    }`}
-                  />
-                ))}
-
-                {draftShapes.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDraftShapes((prev) => prev.slice(0, -1))
-                    }
-                    title="Undo last shape"
-                    aria-label="Undo last shape"
-                    className="ml-1 flex h-6 w-6 items-center justify-center rounded text-text-secondary hover:bg-surface-hover hover:text-text-primary"
-                  >
-                    <Undo2 className="h-3.5 w-3.5" />
-                  </button>
-                ) : null}
-              </div>
-
-              {/* Right: Loop In/Out, Waveform, Speed, Mute, Fullscreen */}
-              <div className="flex items-center gap-1.5">
-                <div className="flex items-center gap-0.5 rounded-md border border-border-subtle bg-surface p-0.5 font-mono text-[10px]">
+                <div className="hidden items-center gap-0.5 rounded-md bg-surface/60 p-0.5 font-mono text-[10px] sm:flex">
                   <button
                     type="button"
                     onClick={handleSetLoopIn}
                     title="Set Loop In (I)"
                     aria-label="Set loop in point"
-                    className={`rounded px-1.5 py-1 transition-colors ${
+                    className={`rounded px-1.5 py-0.5 transition-colors ${
                       loopInSec !== null
                         ? "bg-accent-soft text-accent"
                         : "text-text-secondary hover:text-text-primary"
@@ -746,27 +882,13 @@ export function ReviewPlayer({
                     onClick={handleSetLoopOut}
                     title="Set Loop Out (O)"
                     aria-label="Set loop out point"
-                    className={`rounded px-1.5 py-1 transition-colors ${
+                    className={`rounded px-1.5 py-0.5 transition-colors ${
                       loopOutSec !== null
                         ? "bg-accent-soft text-accent"
                         : "text-text-secondary hover:text-text-primary"
                     }`}
                   >
                     Out
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsLooping((prev) => !prev)}
-                    title="Toggle Loop Range"
-                    aria-label="Toggle loop range"
-                    aria-pressed={isLooping}
-                    className={`rounded p-1 transition-colors ${
-                      isLooping
-                        ? "bg-accent text-accent-ink"
-                        : "text-text-secondary hover:text-text-primary"
-                    }`}
-                  >
-                    <Repeat className="h-3 w-3" />
                   </button>
                   {loopInSec !== null || loopOutSec !== null ? (
                     <button
@@ -778,7 +900,7 @@ export function ReviewPlayer({
                       }}
                       title="Clear Loop Range"
                       aria-label="Clear loop range"
-                      className="rounded p-1 text-text-muted hover:text-text-primary"
+                      className="rounded p-0.5 text-text-muted hover:text-text-primary"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -794,40 +916,10 @@ export function ReviewPlayer({
                   className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
                     showWaveform
                       ? "bg-accent-soft text-accent"
-                      : "bg-surface text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                      : "text-text-secondary hover:bg-surface hover:text-text-primary"
                   }`}
                 >
                   <AudioWaveform className="h-4 w-4" />
-                </button>
-
-                <select
-                  aria-label="Playback speed"
-                  value={playbackRate}
-                  onChange={(e) => {
-                    const rate = Number(e.target.value);
-                    setPlaybackRate(rate);
-                    if (videoRef.current) videoRef.current.playbackRate = rate;
-                  }}
-                  className="h-8 rounded-md bg-surface px-2 font-mono text-[11px] text-text-primary focus:outline-none"
-                >
-                  {SPEED_OPTIONS.map((r) => (
-                    <option key={r} value={r} className="bg-surface">
-                      {r}×
-                    </option>
-                  ))}
-                </select>
-
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  aria-label={isMuted ? "Unmute" : "Mute"}
-                  className="flex h-8 w-8 items-center justify-center rounded-md bg-surface text-text-secondary hover:bg-surface-hover hover:text-text-primary"
-                >
-                  {isMuted ? (
-                    <VolumeX className="h-4 w-4" />
-                  ) : (
-                    <Volume2 className="h-4 w-4" />
-                  )}
                 </button>
 
                 <button
@@ -836,7 +928,7 @@ export function ReviewPlayer({
                   aria-label={
                     isPseudoFullscreen ? "Exit fullscreen" : "Enter fullscreen"
                   }
-                  className="flex h-8 w-8 items-center justify-center rounded-md bg-surface text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                  className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
                 >
                   {isPseudoFullscreen ? (
                     <Minimize2 className="h-4 w-4" />
@@ -849,25 +941,39 @@ export function ReviewPlayer({
           </div>
         </section>
 
-        {/* Right: Comments Sidebar */}
-        <CommentSidebar
-          assetTitle={asset.title}
-          comments={versionComments}
-          activeCommentId={activeCommentId}
-          currentTimeSec={currentTimeSec}
-          currentFrame={currentFrame}
-          fps={fps}
-          dropFrame={version.dropFrame}
-          isVfr={version.isVfr}
-          displayMode={displayMode}
-          draftShapes={draftShapes}
-          guestMode={guestMode}
-          guestName={guestName}
-          onSelectComment={handleSelectComment}
-          onSubmitComment={handleSubmitComment}
-          onToggleResolve={handleToggleResolve}
-          onClearDraftShapes={() => setDraftShapes([])}
-        />
+        {/* Right: Comments & Fields Sidebar */}
+        {sidebarOpen ? (
+          <CommentSidebar
+            assetTitle={asset.title}
+            fieldMeta={{
+              reviewStatus,
+              width: videoDims.width || version.width,
+              height: videoDims.height || version.height,
+              durationMs: Math.round(durationSec * 1000) || version.durationMs,
+              sizeBytes: version.sizeBytes,
+              fpsLabel,
+              versionNumber: version.versionNumber,
+              uploadedBy: version.uploadedBy,
+            }}
+            comments={versionComments}
+            activeCommentId={activeCommentId}
+            currentTimeSec={currentTimeSec}
+            currentFrame={currentFrame}
+            fps={fps}
+            dropFrame={version.dropFrame}
+            isVfr={version.isVfr}
+            displayMode={displayMode}
+            draftShapes={draftShapes}
+            isAnnotating={showAnnotateBar || tool !== "select"}
+            guestMode={guestMode}
+            guestName={guestName}
+            onSelectComment={handleSelectComment}
+            onSubmitComment={handleSubmitComment}
+            onToggleResolve={handleToggleResolve}
+            onToggleAnnotate={handleToggleAnnotate}
+            onClearDraftShapes={() => setDraftShapes([])}
+          />
+        ) : null}
       </div>
     </div>
   );

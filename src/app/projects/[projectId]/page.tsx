@@ -53,6 +53,7 @@ interface ApiAssetRow {
   createdAt: string;
   posterUrl: string | null;
   spriteUrl: string | null;
+  videoUrl?: string | null;
   commentCount: number;
   activeVersion: {
     id: string;
@@ -223,7 +224,7 @@ export default function ProjectPage() {
               {
                 id: row.activeVersion.id,
                 versionNumber: row.activeVersion.versionNumber,
-                videoUrl: "",
+                videoUrl: row.videoUrl ?? "",
                 posterUrl: row.posterUrl ?? "",
                 spriteUrl: row.spriteUrl ?? "",
                 sizeBytes: row.activeVersion.sizeBytes,
@@ -526,6 +527,22 @@ export default function ProjectPage() {
             error?: string;
           };
           throw new Error(err.error ?? `Complete failed (${completeRes.status})`);
+        }
+
+        // Persist captured WebP poster thumbnail if browser decoded one
+        if (captured.posterBlob && captured.posterBlob.size > 0) {
+          await fetch(
+            `/api/uploads/${initData.versionId}/poster?workspaceId=${encodeURIComponent(workspaceId)}`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": captured.posterBlob.type || "image/webp",
+              },
+              body: captured.posterBlob,
+            }
+          ).catch(() => {
+            // Non-fatal: card still falls back to video frame preview
+          });
         }
 
         updateQueueItem(queueId, { status: "done", progressPct: 100 });

@@ -5,6 +5,7 @@ import {
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  PutObjectCommand,
   S3Client,
   UploadPartCommand,
 } from "@aws-sdk/client-s3";
@@ -176,6 +177,23 @@ export class S3StorageProvider implements StorageProvider {
     } catch {
       return { exists: false, sizeBytes: 0 };
     }
+  }
+
+  async putObject(params: {
+    key: string;
+    body: Uint8Array;
+    contentType: string;
+    cacheControl?: string;
+  }): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: params.key,
+        Body: params.body,
+        ContentType: params.contentType,
+        CacheControl: params.cacheControl,
+      })
+    );
   }
 
   async deleteObjects(keys: string[]): Promise<void> {

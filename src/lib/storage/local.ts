@@ -192,6 +192,17 @@ export class LocalDiskStorageProvider implements StorageProvider {
     }
   }
 
+  async putObject(params: {
+    key: string;
+    body: Uint8Array;
+    contentType: string;
+    cacheControl?: string;
+  }): Promise<void> {
+    const outPath = this.resolveObjectPath(params.key);
+    await mkdir(path.dirname(outPath), { recursive: true });
+    await writeFile(outPath, params.body);
+  }
+
   async deleteObjects(keys: string[]): Promise<void> {
     for (const key of keys) {
       try {

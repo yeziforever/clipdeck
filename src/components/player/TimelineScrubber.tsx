@@ -57,38 +57,43 @@ export function TimelineScrubber({
   };
 
   return (
-    <div className="relative px-3 pb-1 pt-3">
-      {/* Comment Marker Pins */}
-      <div className="pointer-events-none relative h-4">
-        {rootPinnedComments.map((comment) => {
-          const pct = Math.min(
-            100,
-            Math.max(0, ((comment.timecodeMs ?? 0) / 1000 / safeDuration) * 100)
-          );
-          const isActive = comment.id === activeCommentId;
-          return (
-            <button
-              key={comment.id}
-              type="button"
-              onClick={() => onSelectComment(comment)}
-              title={`${comment.authorName}: ${comment.body}`}
-              aria-label={`Jump to comment by ${comment.authorName}`}
-              style={{ left: `${pct}%` }}
-              className={`pointer-events-auto absolute -top-0.5 flex h-4 w-4 -translate-x-1/2 items-center justify-center rounded-full border text-[8px] font-bold transition-transform hover:scale-125 ${
-                isActive
-                  ? "scale-125 border-text-primary bg-accent text-accent-ink"
-                  : comment.isResolved
-                    ? "border-border-strong bg-surface text-text-muted"
-                    : "border-canvas bg-accent text-accent-ink"
-              }`}
-            >
-              {comment.authorInitials[0]}
-            </button>
-          );
-        })}
-      </div>
+    <div className="relative px-4 pt-2">
+      {/* Floating Comment Avatar Pins Rail */}
+      {rootPinnedComments.length > 0 ? (
+        <div className="pointer-events-none relative mb-1 h-5">
+          {rootPinnedComments.map((comment) => {
+            const pct = Math.min(
+              100,
+              Math.max(
+                0,
+                ((comment.timecodeMs ?? 0) / 1000 / safeDuration) * 100
+              )
+            );
+            const isActive = comment.id === activeCommentId;
+            return (
+              <button
+                key={comment.id}
+                type="button"
+                onClick={() => onSelectComment(comment)}
+                title={`${comment.authorName}: ${comment.body}`}
+                aria-label={`Jump to comment by ${comment.authorName}`}
+                style={{ left: `${pct}%` }}
+                className={`pointer-events-auto absolute top-0 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full border text-[9px] font-bold shadow-sm transition-transform duration-150 hover:z-20 hover:scale-125 ${
+                  isActive
+                    ? "z-10 scale-115 border-text-primary bg-cta text-cta-ink ring-2 ring-accent/50"
+                    : comment.isResolved
+                      ? "border-border-strong bg-surface text-text-muted"
+                      : "border-canvas bg-accent text-accent-ink"
+                }`}
+              >
+                {comment.authorInitials.slice(0, 2)}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
-      {/* Scrub Track + Optional Downsampled Waveform + Loop Range */}
+      {/* Sleek Scrub Track + Optional Slim Waveform + Loop Range */}
       <div
         role="slider"
         tabIndex={0}
@@ -102,11 +107,11 @@ export function TimelineScrubber({
             onSeek(Math.min(safeDuration, currentTimeSec + 0.1));
           if (e.key === "ArrowLeft") onSeek(Math.max(0, currentTimeSec - 0.1));
         }}
-        className={`group relative flex cursor-pointer items-center ${
-          showWaveform ? "h-10" : "h-5"
+        className={`group relative flex cursor-pointer items-center focus:outline-none ${
+          showWaveform ? "h-9" : "h-4"
         }`}
       >
-        {/* Downsampled Audio Waveform Bars (precomputed peaks — 0 browser OOM) */}
+        {/* Optional Slim Audio Waveform Bars */}
         {showWaveform && waveformPeaks.length > 0 ? (
           <div
             aria-label="Audio waveform"
@@ -115,13 +120,13 @@ export function TimelineScrubber({
             {waveformPeaks.map((peak, idx) => {
               const barPct = (idx / waveformPeaks.length) * 100;
               const isPlayed = barPct <= progressPct;
-              const heightPct = Math.max(12, Math.round(peak * 100));
+              const heightPct = Math.max(14, Math.round(peak * 100));
               return (
                 <div
                   key={idx}
                   style={{ height: `${heightPct}%` }}
-                  className={`flex-1 rounded-full ${
-                    isPlayed ? "bg-accent/70" : "bg-border-strong"
+                  className={`flex-1 rounded-xs transition-colors ${
+                    isPlayed ? "bg-accent/75" : "bg-border-strong/55"
                   }`}
                 />
               );
@@ -137,22 +142,22 @@ export function TimelineScrubber({
               left: `${loopInPct}%`,
               width: `${loopOutPct - loopInPct}%`,
             }}
-            className="pointer-events-none absolute inset-y-0.5 rounded border-x-2 border-accent bg-accent-soft"
+            className="pointer-events-none absolute inset-y-0.5 rounded-xs border-x-2 border-accent bg-accent-soft"
           />
         ) : null}
 
-        {/* Base Track */}
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover/80">
+        {/* Razor-Clean Base Track */}
+        <div className="h-1 w-full overflow-hidden rounded-full bg-border-strong/70 transition-[height] duration-150 group-hover:h-1.5">
           <div
             className="h-full bg-accent transition-[width] duration-75"
             style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        {/* Playhead Knob */}
+        {/* Sleek Playhead Dot */}
         <div
           style={{ left: `${progressPct}%` }}
-          className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-text-primary bg-accent shadow"
+          className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-text-primary bg-accent shadow-md transition-transform duration-150 group-hover:scale-125"
         />
       </div>
     </div>

@@ -202,12 +202,22 @@ export async function listProjectAssets(params: {
             })
           ).url
         : null;
+      const videoUrl =
+        !posterUrl && active?.storageKey && active.uploadStatus === "ready"
+          ? (
+              await storage.getSignedReadUrl({
+                key: active.storageKey,
+                kind: "video",
+              })
+            ).url
+          : null;
 
       return {
         ...asset,
         activeVersion: active ?? null,
         posterUrl,
         spriteUrl,
+        videoUrl,
         commentCount: active ? (countByVersion.get(active.id) ?? 0) : 0,
       };
     })

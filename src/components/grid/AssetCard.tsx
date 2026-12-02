@@ -147,6 +147,15 @@ export function AssetCard({
               loading="lazy"
               className="h-full w-full object-contain"
             />
+          ) : activeVersion.videoUrl ? (
+            <video
+              src={`${activeVersion.videoUrl}#t=1`}
+              preload="metadata"
+              muted
+              playsInline
+              aria-label={asset.title}
+              className="pointer-events-none h-full w-full object-contain"
+            />
           ) : (
             <div className="flex flex-col items-center gap-1.5 text-text-muted">
               <Film className="h-7 w-7 opacity-60" />

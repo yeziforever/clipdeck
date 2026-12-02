@@ -52,6 +52,13 @@ export interface StorageProvider {
 
   headObject(key: string): Promise<HeadObjectResult>;
 
+  putObject(params: {
+    key: string;
+    body: Uint8Array;
+    contentType: string;
+    cacheControl?: string;
+  }): Promise<void>;
+
   deleteObjects(keys: string[]): Promise<void>;
 }
 

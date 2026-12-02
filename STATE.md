@@ -1,30 +1,23 @@
 # ClipDeck — Repository State
 
-**Current Phase:** Phase 3 (Assets, Signed Media, Live Comments/Annotations, URL Recovery, Polling & CLI Upload) — Complete, awaiting `APPROVED: Phase 3`
+**Current Phase:** Phase 4 (Share Links, Brute-Force Protection, Daily Cleanup Cron, Observability & V1 Launch) — Complete, awaiting `APPROVED: Phase 4`
 **Schema Version:** `0000_superb_jackpot` (14 PostgreSQL tables, Drizzle `pg-core`)
 **Last Updated:** 2026-12-02
 
 ---
 
-## Implemented Routes
-- **UI (Phase 0):** `/`, `/projects/[projectId]`, `/review/[assetId]`, `/s/[token]`
-- **Auth & Core API (Phase 1):** `/api/auth/[...all]`, `/api/workspaces`, `/api/projects`, `/api/projects/[projectId]/folders`, `/api/health`
-- **Upload & Local Media API (Phase 2):** `/api/uploads/init`, `/api/uploads/[versionId]/parts`, `/complete`, `/abort`, `/api/local-storage/part`, `/api/local-storage/object`
-- **Review, Media Sign & Comments API (Phase 3):**
-  - `GET /api/projects/[projectId]/assets` — Filtered project grid with 2h-floored poster/sprite signed URLs & comment counts
-  - `PATCH/DELETE /api/assets/[assetId]` & `POST /api/assets/[assetId]/restore` — Status/metadata update & soft-delete/restore
-  - `POST /api/media/sign` — RBAC or `share_session` verified 60-min video / 2h-floored poster & sprite signing
-  - `GET/POST /api/versions/[versionId]/comments` — Threaded comments + Zod SVG annotations + `updatedSince` polling + `20/10m` guest rate limit
-  - `PATCH/DELETE /api/comments/[commentId]` — Resolve, edit, soft-delete
+## Implemented Routes (Complete V1 Surface)
+- **UI:** `/`, `/projects/[projectId]`, `/review/[assetId]`, `/s/[token]`
+- **Auth & Core:** `/api/auth/[...all]`, `/api/workspaces`, `/api/projects`, `/api/projects/[projectId]/folders`, `/api/health`
+- **Uploads & Local Media:** `/api/uploads/init`, `/api/uploads/[versionId]/parts`, `/complete`, `/abort`, `/api/local-storage/part`, `/api/local-storage/object`
+- **Review & Comments:** `/api/projects/[projectId]/assets`, `/api/assets/[assetId]`, `/api/assets/[assetId]/restore`, `/api/media/sign`, `/api/versions/[versionId]/comments`, `/api/comments/[commentId]`
+- **Share Links & Cleanup Cron:**
+  - `GET/POST /api/projects/[projectId]/share-links` — List & create share links (`SHA-256` token hash + `scrypt` password)
+  - `DELETE /api/share-links/[linkId]` — Instant revocation (`revoked_at = now()`)
+  - `GET /api/share/[token]` & `POST /api/share/[token]/verify` — Guest metadata & rate-limited (`5/15m` → `429`) password gate minting `HttpOnly` `clipdeck_share_session` cookie
+  - `POST /api/cron/cleanup` — `CRON_SECRET`-protected daily job (`vercel.json` `0 3 * * *`) aborting >24h stale uploads and purging >30d soft-deleted assets & S3 objects
 
 ---
 
-## Key Files Added in Phase 3
-- `src/lib/review/service.ts`, `src/lib/auth/share-session.ts`, `src/lib/player/url-recovery.ts`, `src/components/hooks/useCommentPolling.ts`
-- `scripts/review-ingest.ts` (`--upload` flag wired to 16 MiB multipart `/api/uploads/*`)
-- Tests: `src/lib/__tests__/url-recovery.test.ts`, `src/db/__tests__/review-comments.integration.test.ts`
-
----
-
-## Pending Work
-- **Phase 4:** Share Link creation/revocation/password-verify endpoints (`/api/projects/[id]/share-links`, `/api/share-links/[id]`, `/api/share/[token]`, `/api/share/[token]/verify`), `/api/cron/cleanup` (abort >24h stale multipart uploads & purge >30d soft-deleted S3 objects), structured Pino JSON logging + Sentry hook, and final production build & DoD verification.
+## Post-V1 (V1.5 Roadmap)
+- Side-by-Side Version Compare & Wipe Mode, Audio Waveforms, Smart Collections, Live SSE/WebSockets, Automated Playwright CI, Neon + Backblaze B2/R2 live cloud deploy.

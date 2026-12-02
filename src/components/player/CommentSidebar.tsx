@@ -173,15 +173,15 @@ export function CommentSidebar({
   return (
     <aside
       aria-label="Comments and annotations"
-      className="flex h-[420px] w-full shrink-0 flex-col border-t border-border-subtle bg-sidebar lg:h-full lg:w-[348px] lg:border-l lg:border-t-0"
+      className="flex h-[440px] w-full shrink-0 flex-col border-t border-border-subtle bg-sidebar lg:h-full lg:w-[384px] lg:border-l lg:border-t-0"
     >
       {/* Top Segmented Tabs: Comments | Fields */}
-      <div className="shrink-0 border-b border-border-subtle px-3 pt-2.5 pb-2">
+      <div className="shrink-0 border-b border-border-subtle px-3.5 pb-2.5 pt-3">
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-canvas p-1">
           <button
             type="button"
             onClick={() => setSidebarTab("comments")}
-            className={`rounded-md py-1 text-xs font-medium transition-colors ${
+            className={`rounded-md py-1.5 text-[13px] font-medium transition-colors ${
               sidebarTab === "comments"
                 ? "bg-surface text-text-primary shadow-xs"
                 : "text-text-secondary hover:text-text-primary"
@@ -192,7 +192,7 @@ export function CommentSidebar({
           <button
             type="button"
             onClick={() => setSidebarTab("fields")}
-            className={`rounded-md py-1 text-xs font-medium transition-colors ${
+            className={`rounded-md py-1.5 text-[13px] font-medium transition-colors ${
               sidebarTab === "fields"
                 ? "bg-surface text-text-primary shadow-xs"
                 : "text-text-secondary hover:text-text-primary"
@@ -204,8 +204,8 @@ export function CommentSidebar({
       </div>
 
       {sidebarTab === "fields" ? (
-        <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5 text-xs">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+        <div className="flex-1 space-y-3 overflow-y-auto p-4 text-[13px]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
             Clip Metadata
           </p>
           <div className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface">
@@ -240,10 +240,10 @@ export function CommentSidebar({
             ].map(([label, val]) => (
               <div
                 key={label}
-                className="flex items-center justify-between px-3 py-2.5"
+                className="flex items-center justify-between px-3.5 py-3"
               >
                 <span className="text-text-secondary">{label}</span>
-                <span className="font-mono text-[11px] font-medium text-text-primary">
+                <span className="font-mono text-xs font-medium text-text-primary">
                   {val}
                 </span>
               </div>
@@ -253,14 +253,14 @@ export function CommentSidebar({
       ) : (
         <>
           {/* Sub-header: Filter + Export */}
-          <div className="flex items-center justify-between border-b border-border-subtle px-3.5 py-2">
-            <div className="flex items-center gap-1 text-[11px]">
+          <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2.5">
+            <div className="flex items-center gap-1 text-[13px]">
               {(["all", "open", "resolved"] as const).map((tab) => (
                 <button
                   key={tab}
                   type="button"
                   onClick={() => setFilter(tab)}
-                  className={`rounded-md px-2 py-0.5 capitalize transition-colors ${
+                  className={`rounded-md px-2.5 py-1 capitalize transition-colors ${
                     filter === tab
                       ? "bg-surface font-medium text-text-primary"
                       : "text-text-muted hover:text-text-primary"
@@ -277,9 +277,9 @@ export function CommentSidebar({
                   type="button"
                   aria-label="Export comments"
                   title="Export markers (CSV / DaVinci Resolve / Premiere EDL)"
-                  className="flex h-6 w-6 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
                 >
-                  <Download className="h-3.5 w-3.5" />
+                  <Download className="h-4 w-4" />
                 </button>
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>
@@ -325,13 +325,13 @@ export function CommentSidebar({
           </div>
 
           {/* Comment Thread List */}
-          <div className="flex-1 space-y-2 overflow-y-auto p-3">
+          <div className="flex-1 space-y-2.5 overflow-y-auto p-3.5">
             {rootComments.length === 0 ? (
               <div className="flex h-full min-h-[160px] flex-col items-center justify-center px-4 text-center">
-                <p className="text-xs font-medium text-text-secondary">
+                <p className="text-sm font-medium text-text-secondary">
                   No comments yet
                 </p>
-                <p className="mt-1 max-w-[220px] text-[11px] leading-relaxed text-text-muted">
+                <p className="mt-1.5 max-w-[240px] text-xs leading-relaxed text-text-muted">
                   Pause on any frame, click the brush icon to draw, or leave a
                   timecoded note below.
                 </p>
@@ -354,7 +354,7 @@ export function CommentSidebar({
                 return (
                   <div
                     key={comment.id}
-                    className={`rounded-xl border p-3 transition-colors ${
+                    className={`rounded-xl border p-3.5 transition-colors ${
                       isActive
                         ? "border-accent/80 bg-surface-hover"
                         : "border-border-subtle bg-surface/80 hover:border-border-strong hover:bg-surface"
@@ -364,30 +364,30 @@ export function CommentSidebar({
                       <button
                         type="button"
                         onClick={() => onSelectComment(comment)}
-                        className="flex min-w-0 items-center gap-2 text-left"
+                        className="flex min-w-0 items-center gap-2.5 text-left"
                       >
-                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cta/20 font-mono text-[10px] font-bold text-accent">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-cta/20 font-mono text-[11px] font-bold text-accent">
                           {comment.authorInitials}
                         </span>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <p className="truncate text-xs font-semibold text-text-primary">
+                          <div className="flex items-center gap-2">
+                            <p className="truncate text-[13.5px] font-semibold text-text-primary">
                               {comment.authorName}
                             </p>
                             {comment.isGuest ? (
-                              <span className="rounded bg-canvas px-1 py-0.5 text-[9px] text-text-muted">
+                              <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] text-text-muted">
                                 Guest
                               </span>
                             ) : null}
-                            <span className="text-[10px] text-text-muted">
+                            <span className="text-xs text-text-muted">
                               {comment.createdAt}
                             </span>
                           </div>
                         </div>
                       </button>
 
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <span className="font-mono text-[10px] text-text-muted">
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-mono text-xs text-text-muted">
                           #{idx + 1}
                         </span>
                         {!guestMode ? (
@@ -407,9 +407,9 @@ export function CommentSidebar({
                             className="rounded p-0.5 text-text-muted transition-colors hover:text-text-primary"
                           >
                             {comment.isResolved ? (
-                              <CheckCircle2 className="h-3.5 w-3.5 text-accent" />
+                              <CheckCircle2 className="h-4 w-4 text-accent" />
                             ) : (
-                              <Circle className="h-3.5 w-3.5" />
+                              <Circle className="h-4 w-4" />
                             )}
                           </button>
                         ) : null}
@@ -417,58 +417,58 @@ export function CommentSidebar({
                     </div>
 
                     {/* Timecode Pill + Body */}
-                    <div className="mt-2 pl-8">
+                    <div className="mt-2.5 pl-9">
                       <div className="mb-1.5 flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => onSelectComment(comment)}
-                          className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent transition-opacity hover:opacity-85"
+                          className="rounded bg-accent-soft px-2 py-0.5 font-mono text-xs font-semibold text-accent transition-opacity hover:opacity-85"
                         >
                           {tcLabel}
                         </button>
                         {comment.annotationJson ? (
                           <span
                             title="Includes frame annotation"
-                            className="inline-flex items-center gap-0.5 text-[10px] text-text-muted"
+                            className="inline-flex items-center gap-1 text-xs text-text-muted"
                           >
-                            <PenTool className="h-2.5 w-2.5" />
+                            <PenTool className="h-3 w-3" />
                             {comment.annotationJson.shapes.length}
                           </span>
                         ) : null}
                       </div>
 
-                      <p className="whitespace-pre-wrap text-xs leading-relaxed text-text-primary">
+                      <p className="whitespace-pre-wrap text-sm leading-relaxed text-text-primary">
                         {comment.body}
                       </p>
 
-                      <div className="mt-2 flex items-center gap-3">
+                      <div className="mt-2.5 flex items-center gap-3">
                         <button
                           type="button"
                           onClick={() => {
                             setReplyTo(comment);
                             onClearDraftShapes();
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted transition-colors hover:text-text-primary"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-text-muted transition-colors hover:text-text-primary"
                         >
-                          <Reply className="h-3 w-3" />
+                          <Reply className="h-3.5 w-3.5" />
                           Reply
                         </button>
                       </div>
 
                       {/* Threaded Replies */}
                       {replies.length > 0 ? (
-                        <div className="mt-2.5 space-y-2 border-l border-border-strong pl-2.5">
+                        <div className="mt-3 space-y-2.5 border-l border-border-strong pl-3">
                           {replies.map((reply) => (
-                            <div key={reply.id} className="text-xs">
-                              <div className="flex items-center gap-1.5 text-[11px]">
-                                <span className="font-medium text-text-primary">
+                            <div key={reply.id} className="text-[13px]">
+                              <div className="flex items-center gap-2 text-xs">
+                                <span className="font-semibold text-text-primary">
                                   {reply.authorName}
                                 </span>
                                 <span className="text-text-muted">
                                   {reply.createdAt}
                                 </span>
                               </div>
-                              <p className="mt-0.5 text-text-secondary">
+                              <p className="mt-0.5 leading-relaxed text-text-secondary">
                                 {reply.body}
                               </p>
                             </div>
@@ -485,11 +485,11 @@ export function CommentSidebar({
           {/* Sleek Elevated Composer Card */}
           <form
             onSubmit={handleSubmit}
-            className="shrink-0 border-t border-border-subtle bg-sidebar p-3"
+            className="shrink-0 border-t border-border-subtle bg-sidebar p-3.5"
           >
-            <div className="rounded-xl border border-border-subtle bg-surface p-2.5 transition-colors focus-within:border-accent/70">
+            <div className="rounded-xl border border-border-subtle bg-surface p-3 transition-colors focus-within:border-accent/70">
               {replyTo ? (
-                <div className="mb-1.5 flex items-center justify-between rounded-md bg-canvas px-2 py-1 text-[11px] text-text-secondary">
+                <div className="mb-2 flex items-center justify-between rounded-md bg-canvas px-2.5 py-1.5 text-xs text-text-secondary">
                   <span className="truncate">
                     Replying to{" "}
                     <strong className="text-text-primary">
@@ -502,17 +502,17 @@ export function CommentSidebar({
                     aria-label="Cancel reply"
                     className="text-text-muted hover:text-text-primary"
                   >
-                    <X className="h-3 w-3" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ) : (
-                <div className="mb-1.5 flex items-center justify-between text-[11px]">
-                  <span className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
+                <div className="mb-2 flex items-center justify-between text-xs">
+                  <span className="rounded bg-accent-soft px-2 py-0.5 font-mono text-xs font-semibold text-accent">
                     {currentTcLabel}
                   </span>
                   {draftShapes.length > 0 ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] text-text-secondary">
-                      <PenTool className="h-2.5 w-2.5 text-accent" />
+                    <span className="inline-flex items-center gap-1 text-xs text-text-secondary">
+                      <PenTool className="h-3 w-3 text-accent" />
                       {draftShapes.length}
                       <button
                         type="button"
@@ -527,7 +527,7 @@ export function CommentSidebar({
               )}
 
               <textarea
-                rows={2}
+                rows={3}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 onKeyDown={(e) => {
@@ -540,17 +540,17 @@ export function CommentSidebar({
                   replyTo ? "Write a reply..." : "Leave your comment..."
                 }
                 aria-label="Comment text"
-                className="w-full resize-none bg-transparent text-xs text-text-primary placeholder:text-text-muted focus:outline-none"
+                className="w-full resize-none bg-transparent text-sm leading-relaxed text-text-primary placeholder:text-text-muted focus:outline-none"
               />
 
               {formError ? (
-                <p role="alert" className="mt-1 text-[11px] text-danger-fg">
+                <p role="alert" className="mt-1 text-xs text-danger-fg">
                   {formError}
                 </p>
               ) : null}
 
-              <div className="mt-2 flex items-center justify-between border-t border-border-subtle pt-2">
-                <div className="flex items-center gap-1">
+              <div className="mt-2.5 flex items-center justify-between border-t border-border-subtle pt-2.5">
+                <div className="flex items-center gap-1.5">
                   {onToggleAnnotate && !replyTo ? (
                     <button
                       type="button"
@@ -558,16 +558,16 @@ export function CommentSidebar({
                       title="Draw frame annotation"
                       aria-label="Toggle annotation tools"
                       aria-pressed={isAnnotating}
-                      className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
                         isAnnotating || draftShapes.length > 0
                           ? "bg-accent-soft text-accent"
                           : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
                       }`}
                     >
-                      <PenTool className="h-3.5 w-3.5" />
+                      <PenTool className="h-4 w-4" />
                     </button>
                   ) : null}
-                  <span className="text-[10px] text-text-muted">
+                  <span className="text-xs text-text-muted">
                     {guestMode
                       ? guestName ?? "Guest"
                       : "Ctrl+Enter to send"}
@@ -576,9 +576,9 @@ export function CommentSidebar({
 
                 <button
                   type="submit"
-                  className="inline-flex h-7 items-center gap-1.5 rounded-lg bg-cta px-3 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-cta px-3.5 text-[13px] font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
                 >
-                  <Send className="h-3 w-3" />
+                  <Send className="h-3.5 w-3.5" />
                   Post
                 </button>
               </div>

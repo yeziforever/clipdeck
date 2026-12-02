@@ -488,19 +488,19 @@ export function ReviewPlayer({
       }
     >
       {/* Sleek Top Player Header */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-sidebar px-3.5">
+      <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-sidebar px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {!guestMode ? (
             <Link
               href={backHref ?? `/projects/${asset.projectId}`}
               aria-label="Back to project grid"
-              className="flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
           ) : null}
 
-          <h1 className="truncate text-[13px] font-semibold text-text-primary">
+          <h1 className="truncate text-sm font-semibold text-text-primary">
             {asset.title}
           </h1>
 
@@ -513,7 +513,7 @@ export function ReviewPlayer({
               setActiveCommentId(null);
               setDraftShapes([]);
             }}
-            className="rounded-md border border-border-subtle bg-surface px-2 py-0.5 font-mono text-[11px] font-medium text-text-primary focus:border-accent focus:outline-none"
+            className="rounded-md border border-border-subtle bg-surface px-2.5 py-1 font-mono text-xs font-medium text-text-primary focus:border-accent focus:outline-none"
           >
             {asset.versions.map((v) => (
               <option key={v.id} value={v.id} className="bg-surface">
@@ -827,10 +827,10 @@ export function ReviewPlayer({
                   type="button"
                   onClick={cycleDisplayMode}
                   title="Click to toggle SMPTE / Frames / Seconds"
-                  className="rounded-md px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-text-primary transition-colors hover:bg-surface"
+                  className="rounded-md px-2.5 py-1 font-mono text-[13px] font-medium tabular-nums text-text-primary transition-colors hover:bg-surface"
                 >
                   {formattedCurrentTime}
-                  <span className="ml-1.5 hidden text-[11px] text-text-muted sm:inline">
+                  <span className="ml-1.5 hidden text-xs text-text-muted sm:inline">
                     / {formattedTotalTime}
                   </span>
                 </button>

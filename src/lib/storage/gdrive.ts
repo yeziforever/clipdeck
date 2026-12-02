@@ -498,14 +498,27 @@ export class GoogleDriveStorageProvider implements StorageProvider {
       throw new Error(`Google Drive quota check failed (${res.status})`);
     }
     const data = (await res.json()) as {
-      storageQuota?: { usage?: string; limit?: string };
+      storageQuota?: {
+        usage?: string;
+        usageInDrive?: string;
+        limit?: string;
+      };
     };
-    const usedBytes = Number(data.storageQuota?.usage ?? 0);
-    const limitBytes = Number(data.storageQuota?.limit ?? 1024 ** 4);
+    const ONE_TB = 1024 ** 4;
+    // On Google Workspace for Education orgs, `usage` & `limit` report the whole school's
+    // pooled storage (e.g. 100 TB). Prefer `usageInDrive` for the user's own Drive usage
+    // and cap pooled org limits (>10 TB) to the per-user 1 TB quota.
+    const rawUsed = Number(
+      data.storageQuota?.usageInDrive ?? data.storageQuota?.usage ?? 0
+    );
+    const rawLimit = Number(data.storageQuota?.limit ?? ONE_TB);
+    const limitBytes =
+      !Number.isFinite(rawLimit) || rawLimit <= 0 || rawLimit > 10 * ONE_TB
+        ? ONE_TB
+        : rawLimit;
     return {
-      usedBytes: Number.isFinite(usedBytes) ? usedBytes : 0,
-      limitBytes:
-        Number.isFinite(limitBytes) && limitBytes > 0 ? limitBytes : 1024 ** 4,
+      usedBytes: Number.isFinite(rawUsed) ? rawUsed : 0,
+      limitBytes,
     };
   }
 }

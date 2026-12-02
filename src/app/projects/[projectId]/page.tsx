@@ -458,6 +458,9 @@ export default function ProjectPage() {
           partSize: number;
         };
 
+        const uploadStartedAt = performance.now();
+        let completedPartsCount = 0;
+
         const completedParts = await uploadMissingParts({
           fileSize: file.size,
           readSlice: (start, end) => file.slice(start, end),
@@ -493,15 +496,36 @@ export default function ProjectPage() {
             },
           },
           onPartComplete: (_part, total) => {
+            completedPartsCount += 1;
+            const elapsedSec = Math.max(
+              0.2,
+              (performance.now() - uploadStartedAt) / 1000
+            );
+            const uploadedBytes = Math.min(
+              file.size,
+              completedPartsCount * initData.partSize
+            );
+            const bytesPerSec = uploadedBytes / elapsedSec;
+            const speedMbps = (bytesPerSec * 8) / 1_000_000;
+            const remainingBytes = Math.max(0, file.size - uploadedBytes);
+            const etaSec =
+              bytesPerSec > 0 ? Math.ceil(remainingBytes / bytesPerSec) : 0;
+            const etaLabel =
+              etaSec >= 60
+                ? `${Math.ceil(etaSec / 60)}m left`
+                : `${Math.max(1, etaSec)}s left`;
+            const pct = Math.min(
+              95,
+              Math.max(10, Math.round((completedPartsCount / total) * 90))
+            );
             setUploadQueue((prev) =>
               prev.map((item) =>
                 item.id === queueId
                   ? {
                       ...item,
-                      progressPct: Math.min(
-                        92,
-                        Math.max(item.progressPct + Math.round(70 / total), 25)
-                      ),
+                      progressPct: pct,
+                      speedMbps,
+                      etaLabel,
                     }
                   : item
               )
@@ -824,10 +848,28 @@ export default function ProjectPage() {
     return items.slice(0, 4);
   }, [assets, isLiveUuid, workspaceId]);
 
+  const activeUploads = useMemo(
+    () =>
+      uploadQueue.filter(
+        (u) => u.status === "probing" || u.status === "uploading"
+      ),
+    [uploadQueue]
+  );
+  const activeUploadPct =
+    activeUploads.length > 0
+      ? Math.round(
+          activeUploads.reduce((sum, u) => sum + u.progressPct, 0) /
+            activeUploads.length
+        )
+      : null;
+  const activeUploadEta = activeUploads[0]?.etaLabel ?? null;
+
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
       <GlobalIconRail
         notifications={notifications}
+        activeUploadPct={activeUploadPct}
+        activeUploadEta={activeUploadEta}
         onGoHome={() => {
           setShowDeleted(false);
           setShowShareLinks(false);
@@ -937,6 +979,7 @@ export default function ProjectPage() {
           ) : (
             <AssetGrid
             assets={filteredAssets}
+            uploadingItems={uploadQueue}
             selectedIds={selectedIds}
             workspaceId={isLiveUuid ? workspaceId : null}
             folders={project.folders}

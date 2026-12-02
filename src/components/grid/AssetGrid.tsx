@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { AlertCircle, Film, MessageSquare, RotateCcw } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowUp,
+  Film,
+  MessageSquare,
+  MoreHorizontal,
+  RotateCcw,
+} from "lucide-react";
 import type { MockAsset, MockFolder, ReviewStatus } from "@/lib/mock/data";
 import { formatBytes } from "@/lib/mock/data";
 import { formatAspectRatio } from "@/lib/projection";
@@ -10,11 +17,13 @@ import type {
   GridAppearance,
   VisibleCardFields,
 } from "@/components/shell/TopBar";
+import type { UploadQueueItem } from "@/components/upload/UploadQueueDrawer";
 import { AssetCard } from "./AssetCard";
 import { StatusPill } from "./StatusPill";
 
 interface AssetGridProps {
   assets: MockAsset[];
+  uploadingItems?: UploadQueueItem[];
   selectedIds: Set<string>;
   workspaceId?: string | null;
   folders?: MockFolder[];
@@ -42,6 +51,7 @@ interface AssetGridProps {
 
 export function AssetGrid({
   assets,
+  uploadingItems = [],
   selectedIds,
   workspaceId,
   folders = [],
@@ -102,7 +112,7 @@ export function AssetGrid({
               key={idx}
               className="overflow-hidden rounded-lg border border-border-subtle bg-surface"
             >
-              <div className="aspect-square animate-pulse bg-surface-hover" />
+              <div className="aspect-[4/5] animate-pulse bg-surface-hover" />
               <div className="space-y-2 p-2.5">
                 <div className="h-3.5 w-3/4 animate-pulse rounded bg-surface-hover" />
                 <div className="h-3 w-1/2 animate-pulse rounded bg-surface-hover" />
@@ -114,7 +124,11 @@ export function AssetGrid({
     );
   }
 
-  if (assets.length === 0) {
+  const activeUploads = uploadingItems.filter(
+    (item) => item.status === "probing" || item.status === "uploading"
+  );
+
+  if (assets.length === 0 && activeUploads.length === 0) {
     return (
       <div className="m-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface/50 px-6 py-16 text-center">
         <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-surface text-text-muted">
@@ -245,12 +259,93 @@ export function AssetGrid({
         <div
           className={
             appearance.size === "sm"
-              ? "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8"
+              ? "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 2xl:grid-cols-8"
               : appearance.size === "lg"
-                ? "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-                : "grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7"
+                ? "grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                : "grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7"
           }
         >
+          {/* Inline Uploading Cards with Circular SVG Progress Ring (Frame.io 1:1) */}
+          {activeUploads.map((item) => {
+            const pct = Math.min(99, Math.max(1, Math.round(item.progressPct)));
+            const radius = 34;
+            const circumference = 2 * Math.PI * radius;
+            const offset = circumference * (1 - pct / 100);
+            return (
+              <article
+                key={item.id}
+                aria-label={`Uploading ${item.filename}`}
+                className="animate-menu-in flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-md shadow-black/40"
+              >
+                <div className="relative flex aspect-[4/5] w-full items-center justify-center border-b border-border-subtle bg-surface-hover/70">
+                  <div className="absolute left-2 top-2 h-5 w-5 rounded border border-border-strong bg-canvas/40" />
+                  {/* Animated Circular Progress Ring */}
+                  <div className="relative flex h-24 w-24 items-center justify-center">
+                    <svg className="h-24 w-24 -rotate-90" viewBox="0 0 84 84">
+                      <circle
+                        cx="42"
+                        cy="42"
+                        r={radius}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                        className="text-border-strong"
+                      />
+                      <circle
+                        cx="42"
+                        cy="42"
+                        r={radius}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={offset}
+                        className="text-cta transition-[stroke-dashoffset] duration-300 ease-out"
+                      />
+                    </svg>
+                    <span className="absolute text-base font-semibold tabular-nums text-text-primary">
+                      {pct}
+                      <span className="ml-0.5 text-xs text-text-secondary">
+                        %
+                      </span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between gap-2.5 px-3 py-2.5">
+                  <div className="space-y-0.5">
+                    <p
+                      title={item.filename}
+                      className="truncate text-[13px] font-semibold text-text-primary"
+                    >
+                      {item.filename}
+                    </p>
+                    <div className="flex items-center justify-between gap-1 text-[12px] text-text-secondary">
+                      <span className="flex min-w-0 items-center gap-1 truncate tabular-nums">
+                        <ArrowUp className="h-3.5 w-3.5 shrink-0 animate-bounce text-cta" />
+                        <span className="truncate">
+                          {item.etaLabel ?? "Uploading"}
+                          {item.speedMbps
+                            ? ` (${item.speedMbps.toFixed(1)} Mb/s)`
+                            : ""}
+                        </span>
+                      </span>
+                      <MoreHorizontal className="h-4 w-4 shrink-0 text-text-muted" />
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-border-subtle bg-canvas/35 px-2.5 py-2">
+                    <p className="text-[11px] font-medium text-text-muted">
+                      Status
+                    </p>
+                    <div className="mt-1.5 h-5" />
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
           {assets.map((asset) => (
             <AssetCard
               key={asset.id}

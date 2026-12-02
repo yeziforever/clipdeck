@@ -8,6 +8,8 @@ export interface UploadQueueItem {
   sizeBytes: number;
   status: "probing" | "uploading" | "done" | "error";
   progressPct: number;
+  speedMbps?: number;
+  etaLabel?: string;
   error?: string;
 }
 

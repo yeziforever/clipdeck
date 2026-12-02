@@ -107,9 +107,9 @@ export function AssetCard({
           : "border-border-subtle hover:border-border-strong hover:bg-surface-hover"
       }`}
     >
-      {/* Tall 1:1 Studio Media Frame */}
+      {/* Tall Slender 4:5 Frame.io Media Well */}
       <div
-        className="relative aspect-square w-full overflow-hidden border-b border-border-subtle bg-media"
+        className="relative aspect-[4/5] w-full overflow-hidden border-b border-border-subtle bg-media"
         onMouseEnter={() => {
           if (!spriteLoaded && activeVersion.spriteUrl) {
             setSpriteLoaded(true);
@@ -270,9 +270,9 @@ export function AssetCard({
         ) : null}
       </div>
 
-      {/* Balanced Card Footer: Full-Width Title + Metadata + Dedicated Status Row */}
-      <div className="flex flex-1 flex-col justify-between gap-2.5 px-3.5 py-3">
-        <div className="space-y-1">
+      {/* Slender Frame.io Card Footer: Title + Uploader/More Row + Recessed Status Box */}
+      <div className="flex flex-1 flex-col justify-between gap-2.5 px-3 py-2.5">
+        <div className="space-y-0.5">
           <Link
             href={reviewHref ?? `/review/${asset.id}`}
             title={asset.title}
@@ -280,50 +280,33 @@ export function AssetCard({
           >
             {asset.title}
           </Link>
-          {visibleFields.meta ? (
-            <p className="truncate text-[12px] text-text-secondary">
-              {asset.uploadedBy} · {asset.createdAtLabel}
-            </p>
-          ) : null}
-        </div>
+          <div className="flex items-center justify-between gap-1.5">
+            {visibleFields.meta ? (
+              <p className="min-w-0 truncate text-[12px] text-text-secondary">
+                {asset.uploadedBy} · {asset.createdAtLabel}
+              </p>
+            ) : (
+              <span />
+            )}
 
-        <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
-          {isDeletedView && onRestore ? (
-            <button
-              type="button"
-              onClick={() => onRestore(asset.id)}
-              className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent hover:opacity-90"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Restore
-            </button>
-          ) : visibleFields.status ? (
-            <StatusPill
-              status={asset.reviewStatus}
-              onChange={(next) => onStatusChange(asset.id, next)}
-            />
-          ) : (
-            <span />
-          )}
+            <div className="flex shrink-0 items-center gap-1">
+              {visibleFields.aspect ? (
+                <span className="text-[11px] tabular-nums text-text-muted">
+                  {aspectTag}
+                </span>
+              ) : null}
 
-          <div className="flex items-center gap-1.5">
-            {visibleFields.aspect ? (
-              <span className="text-[12px] tabular-nums text-text-muted">
-                {aspectTag}
-              </span>
-            ) : null}
-
-            {!isDeletedView ? (
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger asChild>
-                  <button
-                    type="button"
-                    aria-label={`Actions for ${asset.title}`}
-                    className="rounded p-1 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </button>
-                </DropdownMenu.Trigger>
+              {!isDeletedView ? (
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger asChild>
+                    <button
+                      type="button"
+                      aria-label={`Actions for ${asset.title}`}
+                      className="rounded p-0.5 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </button>
+                  </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
                   <DropdownMenu.Content
                     align="end"
@@ -451,7 +434,32 @@ export function AssetCard({
               </DropdownMenu.Root>
             ) : null}
           </div>
+          </div>
         </div>
+
+        {/* Recessed Status Sub-Box (Frame.io 1:1) */}
+        {isDeletedView && onRestore ? (
+          <div className="rounded-lg border border-border-subtle bg-canvas/35 px-2.5 py-2">
+            <button
+              type="button"
+              onClick={() => onRestore(asset.id)}
+              className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent hover:opacity-90"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Restore
+            </button>
+          </div>
+        ) : visibleFields.status ? (
+          <div className="rounded-lg border border-border-subtle bg-canvas/35 px-2.5 py-2">
+            <p className="mb-1.5 text-[11px] font-medium text-text-muted">
+              Status
+            </p>
+            <StatusPill
+              status={asset.reviewStatus}
+              onChange={(next) => onStatusChange(asset.id, next)}
+            />
+          </div>
+        ) : null}
       </div>
     </article>
   );

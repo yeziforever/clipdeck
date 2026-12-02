@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { signHmacPayload } from "@/lib/security/crypto";
+import { sha256Hex, signHmacPayload } from "@/lib/security/crypto";
 import {
   floorToTwoHourWindow,
   type CompletedPart,
@@ -29,6 +29,14 @@ function assertSafeKey(key: string): string {
     throw new Error(`Invalid storage key: ${key}`);
   }
   return normalized;
+}
+
+/**
+ * Google Drive limits each appProperties key+value pair to 124 UTF-8 bytes.
+ * Storing sha256(key) under "ck" is always 66 bytes and collision-free.
+ */
+function driveKeyHash(safeKey: string): string {
+  return sha256Hex(safeKey);
 }
 
 /**
@@ -130,8 +138,8 @@ export class GoogleDriveStorageProvider implements StorageProvider {
     if (cached) return cached;
 
     const token = await this.getAccessToken();
-    const escaped = safeKey.replace(/'/g, "\\'");
-    const q = `appProperties has { key='clipdeckKey' and value='${escaped}' } and trashed = false`;
+    const keyHash = driveKeyHash(safeKey);
+    const q = `appProperties has { key='ck' and value='${keyHash}' } and trashed = false`;
     const url = new URL("https://www.googleapis.com/drive/v3/files");
     url.searchParams.set("q", q);
     url.searchParams.set("fields", "files(id,size,mimeType)");
@@ -252,7 +260,7 @@ export class GoogleDriveStorageProvider implements StorageProvider {
     const driveMeta: Record<string, unknown> = {
       name: safeKey.replace(/\//g, "__"),
       mimeType: meta.contentType,
-      appProperties: { clipdeckKey: safeKey },
+      appProperties: { ck: driveKeyHash(safeKey) },
     };
     if (this.folderId) {
       driveMeta.parents = [this.folderId];
@@ -359,7 +367,7 @@ export class GoogleDriveStorageProvider implements StorageProvider {
     const metadata: Record<string, unknown> = {
       name: safeKey.replace(/\//g, "__"),
       mimeType: params.contentType,
-      appProperties: { clipdeckKey: safeKey },
+      appProperties: { ck: driveKeyHash(safeKey) },
     };
     if (this.folderId) metadata.parents = [this.folderId];
 

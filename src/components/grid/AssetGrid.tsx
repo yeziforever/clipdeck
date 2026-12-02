@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, Film, RotateCcw } from "lucide-react";
-import type { MockAsset, ReviewStatus } from "@/lib/mock/data";
+import type { MockAsset, MockFolder, ReviewStatus } from "@/lib/mock/data";
 import { formatBytes } from "@/lib/mock/data";
 import { AssetCard } from "./AssetCard";
 
@@ -9,6 +9,8 @@ interface AssetGridProps {
   assets: MockAsset[];
   selectedIds: Set<string>;
   workspaceId?: string | null;
+  folders?: MockFolder[];
+  isDeletedView?: boolean;
   isLoading?: boolean;
   errorMessage?: string | null;
   emptyTitle?: string;
@@ -16,6 +18,11 @@ interface AssetGridProps {
   onToggleSelect: (id: string) => void;
   onToggleSelectAll: () => void;
   onStatusChange: (id: string, next: ReviewStatus) => void;
+  onRenameAsset?: (asset: MockAsset) => void;
+  onMoveAsset?: (assetId: string, folderId: string | null) => void;
+  onUploadNewVersion?: (asset: MockAsset) => void;
+  onDeleteAsset?: (assetId: string) => void;
+  onRestoreAsset?: (assetId: string) => void;
   onResetFilters?: () => void;
 }
 
@@ -23,6 +30,8 @@ export function AssetGrid({
   assets,
   selectedIds,
   workspaceId,
+  folders = [],
+  isDeletedView = false,
   isLoading = false,
   errorMessage = null,
   emptyTitle = "No assets found",
@@ -30,6 +39,11 @@ export function AssetGrid({
   onToggleSelect,
   onToggleSelectAll,
   onStatusChange,
+  onRenameAsset,
+  onMoveAsset,
+  onUploadNewVersion,
+  onDeleteAsset,
+  onRestoreAsset,
   onResetFilters,
 }: AssetGridProps) {
   const totalBytes = assets.reduce((acc, asset) => {
@@ -140,6 +154,8 @@ export function AssetGrid({
             key={asset.id}
             asset={asset}
             selected={selectedIds.has(asset.id)}
+            folders={folders}
+            isDeletedView={isDeletedView}
             reviewHref={
               workspaceId
                 ? `/review/${asset.id}?workspaceId=${workspaceId}`
@@ -147,6 +163,11 @@ export function AssetGrid({
             }
             onToggleSelect={onToggleSelect}
             onStatusChange={onStatusChange}
+            onRename={onRenameAsset}
+            onMoveToFolder={onMoveAsset}
+            onUploadNewVersion={onUploadNewVersion}
+            onDelete={onDeleteAsset}
+            onRestore={onRestoreAsset}
           />
         ))}
       </div>

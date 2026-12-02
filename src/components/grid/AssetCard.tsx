@@ -2,8 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Film, MessageSquare } from "lucide-react";
-import type { MockAsset, ReviewStatus } from "@/lib/mock/data";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {
+  Film,
+  FolderInput,
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import type { MockAsset, MockFolder, ReviewStatus } from "@/lib/mock/data";
 import { formatAspectRatio } from "@/lib/projection";
 import { formatShortDuration } from "@/lib/timecode";
 import { StatusPill } from "./StatusPill";
@@ -12,8 +22,15 @@ interface AssetCardProps {
   asset: MockAsset;
   selected: boolean;
   reviewHref?: string;
+  folders?: MockFolder[];
+  isDeletedView?: boolean;
   onToggleSelect: (id: string) => void;
   onStatusChange: (id: string, next: ReviewStatus) => void;
+  onRename?: (asset: MockAsset) => void;
+  onMoveToFolder?: (assetId: string, folderId: string | null) => void;
+  onUploadNewVersion?: (asset: MockAsset) => void;
+  onDelete?: (assetId: string) => void;
+  onRestore?: (assetId: string) => void;
 }
 
 const SPRITE_COLS = 10;
@@ -24,8 +41,15 @@ export function AssetCard({
   asset,
   selected,
   reviewHref,
+  folders = [],
+  isDeletedView = false,
   onToggleSelect,
   onStatusChange,
+  onRename,
+  onMoveToFolder,
+  onUploadNewVersion,
+  onDelete,
+  onRestore,
 }: AssetCardProps) {
   const [scrubFraction, setScrubFraction] = useState<number | null>(null);
   const [spriteLoaded, setSpriteLoaded] = useState(false);
@@ -177,13 +201,109 @@ export function AssetCard({
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-border-subtle pt-2.5">
-          <StatusPill
-            status={asset.reviewStatus}
-            onChange={(next) => onStatusChange(asset.id, next)}
-          />
-          <span className="font-mono text-[11px] text-text-muted">
-            {aspectTag}
-          </span>
+          {isDeletedView && onRestore ? (
+            <button
+              type="button"
+              onClick={() => onRestore(asset.id)}
+              className="inline-flex items-center gap-1 rounded bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent hover:opacity-90"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Restore
+            </button>
+          ) : (
+            <StatusPill
+              status={asset.reviewStatus}
+              onChange={(next) => onStatusChange(asset.id, next)}
+            />
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-[11px] text-text-muted">
+              {aspectTag}
+            </span>
+
+            {!isDeletedView ? (
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Actions for ${asset.title}`}
+                    className="rounded p-1 text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content
+                    align="end"
+                    sideOffset={4}
+                    className="z-50 min-w-[184px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                  >
+                    {onRename ? (
+                      <DropdownMenu.Item
+                        onSelect={() => onRename(asset)}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
+                      >
+                        <Pencil className="h-3.5 w-3.5 text-text-secondary" />
+                        Rename
+                      </DropdownMenu.Item>
+                    ) : null}
+
+                    {onUploadNewVersion ? (
+                      <DropdownMenu.Item
+                        onSelect={() => onUploadNewVersion(asset)}
+                        className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover"
+                      >
+                        <Upload className="h-3.5 w-3.5 text-text-secondary" />
+                        Upload New Version
+                      </DropdownMenu.Item>
+                    ) : null}
+
+                    {onMoveToFolder && folders.length > 0 ? (
+                      <DropdownMenu.Sub>
+                        <DropdownMenu.SubTrigger className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover">
+                          <FolderInput className="h-3.5 w-3.5 text-text-secondary" />
+                          Move to Folder
+                        </DropdownMenu.SubTrigger>
+                        <DropdownMenu.Portal>
+                          <DropdownMenu.SubContent className="z-50 min-w-[156px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl">
+                            <DropdownMenu.Item
+                              onSelect={() => onMoveToFolder(asset.id, null)}
+                              className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-text-secondary outline-none hover:bg-surface-hover hover:text-text-primary"
+                            >
+                              Root (No Folder)
+                            </DropdownMenu.Item>
+                            {folders.map((f) => (
+                              <DropdownMenu.Item
+                                key={f.id}
+                                onSelect={() => onMoveToFolder(asset.id, f.id)}
+                                className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                              >
+                                {f.name}
+                              </DropdownMenu.Item>
+                            ))}
+                          </DropdownMenu.SubContent>
+                        </DropdownMenu.Portal>
+                      </DropdownMenu.Sub>
+                    ) : null}
+
+                    {onDelete ? (
+                      <>
+                        <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+                        <DropdownMenu.Item
+                          onSelect={() => onDelete(asset.id)}
+                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-danger-fg outline-none hover:bg-danger-bg focus:bg-danger-bg"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Move to Trash
+                        </DropdownMenu.Item>
+                      </>
+                    ) : null}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            ) : null}
+          </div>
         </div>
       </div>
     </article>

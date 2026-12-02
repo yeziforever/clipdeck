@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { authClient } from "@/lib/auth/client";
+import { probeMp4HeaderBytes } from "@/lib/media/mp4-probe";
 import {
   MOCK_ASSETS,
   MOCK_PROJECT,
@@ -9,6 +11,8 @@ import {
   type MockProject,
   type ReviewStatus,
 } from "@/lib/mock/data";
+import { uploadMissingParts } from "@/lib/upload/multipart-client";
+import { captureVideoMetaAndPoster } from "@/lib/upload/poster-capture";
 import { AssetGrid } from "@/components/grid/AssetGrid";
 import {
   CanvasContextMenu,
@@ -17,8 +21,11 @@ import {
 } from "@/components/grid/CanvasContextMenu";
 import { ShareModal } from "@/components/share/ShareModal";
 import { ProjectSidebar } from "@/components/shell/ProjectSidebar";
-import { TopBar } from "@/components/shell/TopBar";
-import { UploadModal } from "@/components/upload/UploadModal";
+import { TopBar, type ProjectSummaryOption } from "@/components/shell/TopBar";
+import {
+  UploadQueueDrawer,
+  type UploadQueueItem,
+} from "@/components/upload/UploadQueueDrawer";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,6 +58,7 @@ interface ApiAssetRow {
 
 export default function ProjectPage() {
   const params = useParams<{ projectId: string }>();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const projectId = params.projectId;
   const isLiveUuid = UUID_RE.test(projectId);
@@ -59,10 +67,14 @@ export default function ProjectPage() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(
     workspaceIdFromUrl
   );
+  const [projectsList, setProjectsList] = useState<ProjectSummaryOption[]>(
+    isLiveUuid ? [] : [{ id: MOCK_PROJECT.id, name: MOCK_PROJECT.name }]
+  );
   const [project, setProject] = useState<MockProject>(MOCK_PROJECT);
   const [assets, setAssets] = useState<MockAsset[]>(
     isLiveUuid ? [] : MOCK_ASSETS
   );
+  const [deletedDemoAssets, setDeletedDemoAssets] = useState<MockAsset[]>([]);
   const [isLoading, setIsLoading] = useState(isLiveUuid);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -76,17 +88,26 @@ export default function ProjectPage() {
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [shareOpen, setShareOpen] = useState(false);
-  const [uploadOpen, setUploadOpen] = useState(false);
-  const [uploadFolderMode, setUploadFolderMode] = useState(false);
-  const [pendingUploadFile, setPendingUploadFile] = useState<File | null>(null);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuPosition | null>(
     null
   );
+  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
+  const [versionTargetAsset, setVersionTargetAsset] =
+    useState<MockAsset | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
+
+  const updateQueueItem = useCallback(
+    (id: string, patch: Partial<UploadQueueItem>) => {
+      setUploadQueue((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+      );
+    },
+    []
+  );
 
   const loadLiveProject = useCallback(async () => {
     if (!isLiveUuid) return;
@@ -137,7 +158,10 @@ export default function ProjectPage() {
       };
       const assetsData = (await assetsRes.json()) as { assets: ApiAssetRow[] };
 
-      const matchedProject = projData.projects?.find((p) => p.id === projectId);
+      const allProjects = projData.projects ?? [];
+      setProjectsList(allProjects);
+      const matchedProject = allProjects.find((p) => p.id === projectId);
+
       const mappedAssets: MockAsset[] = assetsData.assets.map((row) => ({
         id: row.id,
         projectId: row.projectId,
@@ -202,16 +226,251 @@ export default function ProjectPage() {
     void loadLiveProject();
   }, [loadLiveProject]);
 
+  /**
+   * Auto-starts background upload immediately after File Explorer selection
+   * with 64KB faststart probe + browser poster capture.
+   */
+  const startBackgroundUpload = useCallback(
+    async (file: File, targetAsset?: MockAsset | null) => {
+      const queueId = `up_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      setUploadQueue((prev) => [
+        ...prev,
+        {
+          id: queueId,
+          filename: file.name,
+          sizeBytes: file.size,
+          status: "probing",
+          progressPct: 5,
+        },
+      ]);
+
+      try {
+        const headerBuf = await file.slice(0, 65_536).arrayBuffer();
+        const probe = probeMp4HeaderBytes(new Uint8Array(headerBuf));
+        if (!probe.isWebSafe) {
+          updateQueueItem(queueId, {
+            status: "error",
+            error:
+              probe.reason ??
+              "Non-faststart or unsupported codec. Run: npx tsx scripts/review-ingest.ts <file> --upload",
+          });
+          return;
+        }
+
+        const captured = await captureVideoMetaAndPoster(file);
+        updateQueueItem(queueId, { status: "uploading", progressPct: 18 });
+
+        // Demo mode: immediately preview locally with real captured poster frame
+        if (!isLiveUuid || !workspaceId) {
+          const localVideoUrl = URL.createObjectURL(file);
+          if (targetAsset) {
+            setAssets((prev) =>
+              prev.map((a) => {
+                if (a.id !== targetAsset.id) return a;
+                const nextVer = (a.versions[0]?.versionNumber ?? 1) + 1;
+                const newVerId = `ver_${Date.now()}`;
+                return {
+                  ...a,
+                  activeVersionId: newVerId,
+                  versions: [
+                    {
+                      id: newVerId,
+                      versionNumber: nextVer,
+                      videoUrl: localVideoUrl,
+                      posterUrl: captured.posterPreviewUrl ?? "",
+                      spriteUrl: "",
+                      sizeBytes: file.size,
+                      durationMs: captured.durationMs || 3000,
+                      fpsNum: 30,
+                      fpsDen: 1,
+                      isVfr: false,
+                      dropFrame: false,
+                      width: captured.width || 1920,
+                      height: captured.height || 1080,
+                      uploadedBy: "You (Local Preview)",
+                      createdAt: "Just now",
+                    },
+                    ...a.versions,
+                  ],
+                };
+              })
+            );
+          } else {
+            const newId = `local_${Date.now()}`;
+            const verId = `ver_${Date.now()}`;
+            setAssets((prev) => [
+              {
+                id: newId,
+                projectId: project.id,
+                folderId: selectedFolderId,
+                title: file.name,
+                reviewStatus: "needs_review",
+                activeVersionId: verId,
+                commentCount: 0,
+                uploadedBy: "You (Demo)",
+                createdAtLabel: "Just now",
+                versions: [
+                  {
+                    id: verId,
+                    versionNumber: 1,
+                    videoUrl: localVideoUrl,
+                    posterUrl: captured.posterPreviewUrl ?? "",
+                    spriteUrl: "",
+                    sizeBytes: file.size,
+                    durationMs: captured.durationMs || 3000,
+                    fpsNum: 30,
+                    fpsDen: 1,
+                    isVfr: false,
+                    dropFrame: false,
+                    width: captured.width || 1920,
+                    height: captured.height || 1080,
+                    uploadedBy: "You (Demo)",
+                    createdAt: "Just now",
+                  },
+                ],
+              },
+              ...prev,
+            ]);
+          }
+          updateQueueItem(queueId, { status: "done", progressPct: 100 });
+          return;
+        }
+
+        // Live Postgres + StorageProvider multipart upload
+        const initRes = await fetch("/api/uploads/init", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            workspaceId,
+            projectId,
+            folderId: selectedFolderId,
+            assetId: targetAsset?.id ?? null,
+            title: targetAsset?.title ?? file.name,
+            contentType: file.type || "video/mp4",
+            declaredSizeBytes: file.size,
+          }),
+        });
+        if (!initRes.ok) {
+          const err = (await initRes.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          throw new Error(err.error ?? `Upload init failed (${initRes.status})`);
+        }
+        const initData = (await initRes.json()) as {
+          versionId: string;
+          uploadId: string;
+          storageKey: string;
+          partSize: number;
+        };
+
+        const completedParts = await uploadMissingParts({
+          fileSize: file.size,
+          readSlice: (start, end) => file.slice(start, end),
+          state: {
+            versionId: initData.versionId,
+            uploadId: initData.uploadId,
+            storageKey: initData.storageKey,
+            partSize: initData.partSize,
+            completedParts: [],
+          },
+          transport: {
+            signParts: async (versionId, partNumbers) => {
+              const res = await fetch(`/api/uploads/${versionId}/parts`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ workspaceId, partNumbers }),
+              });
+              if (!res.ok) throw new Error(`Part sign failed (${res.status})`);
+              const data = (await res.json()) as {
+                urls: Record<number, string>;
+              };
+              return data.urls;
+            },
+            uploadPart: async (url, chunk) => {
+              const res = await fetch(url, {
+                method: "PUT",
+                body: chunk as Blob,
+              });
+              if (!res.ok) throw new Error(`Part upload failed (${res.status})`);
+              const etag = res.headers.get("etag") ?? res.headers.get("ETag");
+              if (!etag) throw new Error("Missing ETag from storage");
+              return etag;
+            },
+          },
+          onPartComplete: (_part, total) => {
+            setUploadQueue((prev) =>
+              prev.map((item) =>
+                item.id === queueId
+                  ? {
+                      ...item,
+                      progressPct: Math.min(
+                        92,
+                        Math.max(item.progressPct + Math.round(70 / total), 25)
+                      ),
+                    }
+                  : item
+              )
+            );
+          },
+        });
+
+        const completeRes = await fetch(
+          `/api/uploads/${initData.versionId}/complete`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              workspaceId,
+              parts: completedParts,
+              durationMs: captured.durationMs,
+              fpsNum: 30,
+              fpsDen: 1,
+              isVfr: false,
+              dropFrame: false,
+              width: captured.width,
+              height: captured.height,
+            }),
+          }
+        );
+        if (!completeRes.ok) {
+          const err = (await completeRes.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          throw new Error(err.error ?? `Complete failed (${completeRes.status})`);
+        }
+
+        updateQueueItem(queueId, { status: "done", progressPct: 100 });
+        await loadLiveProject();
+      } catch (err) {
+        updateQueueItem(queueId, {
+          status: "error",
+          error: err instanceof Error ? err.message : "Upload failed",
+        });
+      }
+    },
+    [
+      isLiveUuid,
+      loadLiveProject,
+      project.id,
+      projectId,
+      selectedFolderId,
+      updateQueueItem,
+      workspaceId,
+    ]
+  );
+
   const activeFolder =
     project.folders.find((f) => f.id === selectedFolderId) ?? null;
 
-  const filteredAssets = useMemo(() => {
-    if (!isLiveUuid && showDeleted) return [];
-    const q = searchQuery.trim().toLowerCase();
+  const displayedAssets = showDeleted && !isLiveUuid ? deletedDemoAssets : assets;
 
-    const list = assets.filter((asset) => {
-      if (selectedFolderId && asset.folderId !== selectedFolderId) return false;
-      if (statusFilter !== "all" && asset.reviewStatus !== statusFilter) {
+  const filteredAssets = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = displayedAssets.filter((asset) => {
+      if (!showDeleted && selectedFolderId && asset.folderId !== selectedFolderId) {
+        return false;
+      }
+      if (!showDeleted && statusFilter !== "all" && asset.reviewStatus !== statusFilter) {
         return false;
       }
       if (q && !asset.title.toLowerCase().includes(q)) return false;
@@ -225,15 +484,7 @@ export default function ProjectPage() {
       return [...list].sort((a, b) => b.commentCount - a.commentCount);
     }
     return list;
-  }, [
-    isLiveUuid,
-    assets,
-    selectedFolderId,
-    showDeleted,
-    searchQuery,
-    statusFilter,
-    sortBy,
-  ]);
+  }, [displayedAssets, selectedFolderId, showDeleted, searchQuery, statusFilter, sortBy]);
 
   const handleToggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -265,6 +516,91 @@ export default function ProjectPage() {
         body: JSON.stringify({ workspaceId, reviewStatus: nextStatus }),
       });
     }
+  };
+
+  const handleRenameAsset = async (asset: MockAsset) => {
+    const nextTitle = window.prompt("Rename clip", asset.title)?.trim();
+    if (!nextTitle || nextTitle === asset.title) return;
+    setAssets((prev) =>
+      prev.map((a) => (a.id === asset.id ? { ...a, title: nextTitle } : a))
+    );
+    if (isLiveUuid && workspaceId) {
+      await fetch(`/api/assets/${asset.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId, title: nextTitle }),
+      });
+    }
+  };
+
+  const handleMoveAsset = async (assetId: string, folderId: string | null) => {
+    setAssets((prev) =>
+      prev.map((a) => (a.id === assetId ? { ...a, folderId } : a))
+    );
+    if (isLiveUuid && workspaceId) {
+      await fetch(`/api/assets/${assetId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId, folderId }),
+      });
+    }
+  };
+
+  const handleDeleteAsset = async (assetId: string) => {
+    const target = assets.find((a) => a.id === assetId);
+    setAssets((prev) => prev.filter((a) => a.id !== assetId));
+    if (!isLiveUuid && target) {
+      setDeletedDemoAssets((prev) => [target, ...prev]);
+      return;
+    }
+    if (isLiveUuid && workspaceId) {
+      await fetch(
+        `/api/assets/${assetId}?workspaceId=${encodeURIComponent(workspaceId)}`,
+        { method: "DELETE" }
+      );
+    }
+  };
+
+  const handleRestoreAsset = async (assetId: string) => {
+    if (!isLiveUuid) {
+      const target = deletedDemoAssets.find((a) => a.id === assetId);
+      setDeletedDemoAssets((prev) => prev.filter((a) => a.id !== assetId));
+      if (target) setAssets((prev) => [target, ...prev]);
+      return;
+    }
+    if (workspaceId) {
+      await fetch(`/api/assets/${assetId}/restore`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId }),
+      });
+      await loadLiveProject();
+    }
+  };
+
+  const handleCreateProject = async () => {
+    const name = window.prompt("New project name")?.trim();
+    if (!name) return;
+    if (isLiveUuid && workspaceId) {
+      const res = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId, name }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { project: { id: string } };
+        router.push(`/projects/${data.project.id}?workspaceId=${workspaceId}`);
+      }
+      return;
+    }
+    const id = `demo-${Date.now()}`;
+    setProjectsList((prev) => [...prev, { id, name }]);
+    setProject((prev) => ({ ...prev, id, name }));
+  };
+
+  const handleSignOut = async () => {
+    await authClient.signOut();
+    router.push("/login");
   };
 
   const handleResetFilters = () => {
@@ -306,6 +642,8 @@ export default function ProjectPage() {
     <div className="flex h-screen flex-col overflow-hidden bg-canvas">
       <TopBar
         projectName={project.name}
+        projects={projectsList}
+        currentProjectId={project.id}
         folderName={
           showDeleted ? "Recently Deleted" : activeFolder?.name ?? null
         }
@@ -314,11 +652,21 @@ export default function ProjectPage() {
         statusFilter={statusFilter}
         sortBy={sortBy}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+        onSelectProject={(id) => {
+          if (isLiveUuid && workspaceId) {
+            router.push(`/projects/${id}?workspaceId=${workspaceId}`);
+          } else {
+            const matched = projectsList.find((p) => p.id === id);
+            if (matched) setProject((prev) => ({ ...prev, id, name: matched.name }));
+          }
+        }}
+        onCreateProject={() => void handleCreateProject()}
+        onSignOut={() => void handleSignOut()}
         onSearchChange={setSearchQuery}
         onStatusFilterChange={setStatusFilter}
         onSortChange={setSortBy}
         onOpenUploadModal={() => {
-          setUploadFolderMode(false);
+          setVersionTargetAsset(null);
           fileInputRef.current?.click();
         }}
         onOpenShareModal={() => setShareOpen(true)}
@@ -356,6 +704,8 @@ export default function ProjectPage() {
             assets={filteredAssets}
             selectedIds={selectedIds}
             workspaceId={isLiveUuid ? workspaceId : null}
+            folders={project.folders}
+            isDeletedView={showDeleted}
             isLoading={isLoading}
             errorMessage={errorMessage}
             emptyTitle={
@@ -369,12 +719,20 @@ export default function ProjectPage() {
               showDeleted
                 ? "Soft-deleted clips stay here for 30 days before automated cleanup."
                 : isLiveUuid && assets.length === 0
-                  ? "Click Upload in the top right to upload your first faststart H.264 .mp4 clip."
+                  ? "Right-click anywhere or click Upload to drop your first faststart H.264 .mp4 clip."
                   : "Try clearing your search or status filter."
             }
             onToggleSelect={handleToggleSelect}
             onToggleSelectAll={handleToggleSelectAll}
             onStatusChange={(id, next) => void handleStatusChange(id, next)}
+            onRenameAsset={(a) => void handleRenameAsset(a)}
+            onMoveAsset={(id, fId) => void handleMoveAsset(id, fId)}
+            onUploadNewVersion={(a) => {
+              setVersionTargetAsset(a);
+              fileInputRef.current?.click();
+            }}
+            onDeleteAsset={(id) => void handleDeleteAsset(id)}
+            onRestoreAsset={(id) => void handleRestoreAsset(id)}
             onResetFilters={
               showDeleted ||
               selectedFolderId !== null ||
@@ -387,19 +745,21 @@ export default function ProjectPage() {
         </main>
       </div>
 
-      {/* Hidden native File Explorer pickers triggered directly by Upload Clip / Upload Folder */}
+      {/* Hidden native File Explorer pickers — auto-start background upload immediately */}
       <input
         ref={fileInputRef}
         type="file"
         accept="video/mp4,.mp4"
+        multiple={!versionTargetAsset}
         aria-label="Choose video clip to upload"
         onChange={(e) => {
-          const picked = e.target.files?.[0] ?? null;
+          const files = Array.from(e.target.files ?? []);
           e.target.value = "";
-          if (!picked) return;
-          setUploadFolderMode(false);
-          setPendingUploadFile(picked);
-          setUploadOpen(true);
+          const target = versionTargetAsset;
+          setVersionTargetAsset(null);
+          for (const f of files) {
+            void startBackgroundUpload(f, target);
+          }
         }}
         className="hidden"
       />
@@ -411,16 +771,13 @@ export default function ProjectPage() {
         aria-label="Choose folder to upload"
         {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
         onChange={(e) => {
-          const files = Array.from(e.target.files ?? []);
+          const files = Array.from(e.target.files ?? []).filter((f) =>
+            f.name.toLowerCase().endsWith(".mp4")
+          );
           e.target.value = "";
-          const firstMp4 =
-            files.find((f) => f.name.toLowerCase().endsWith(".mp4")) ??
-            files[0] ??
-            null;
-          if (!firstMp4) return;
-          setUploadFolderMode(true);
-          setPendingUploadFile(firstMp4);
-          setUploadOpen(true);
+          for (const f of files) {
+            void startBackgroundUpload(f, null);
+          }
         }}
         className="hidden"
       />
@@ -429,11 +786,11 @@ export default function ProjectPage() {
         position={contextMenu}
         onClose={() => setContextMenu(null)}
         onUploadAsset={() => {
-          setUploadFolderMode(false);
+          setVersionTargetAsset(null);
           fileInputRef.current?.click();
         }}
         onUploadFolder={() => {
-          setUploadFolderMode(true);
+          setVersionTargetAsset(null);
           folderInputRef.current?.click();
         }}
         onNewFolder={() => setNewFolderOpen(true)}
@@ -445,18 +802,14 @@ export default function ProjectPage() {
         onCreateFolder={handleCreateFolder}
       />
 
-      <UploadModal
-        open={uploadOpen}
-        onOpenChange={(next) => {
-          setUploadOpen(next);
-          if (!next) setPendingUploadFile(null);
-        }}
-        workspaceId={isLiveUuid ? workspaceId : null}
-        projectId={projectId}
-        folderId={selectedFolderId}
-        folderMode={uploadFolderMode}
-        initialFile={pendingUploadFile}
-        onUploaded={() => void loadLiveProject()}
+      <UploadQueueDrawer
+        items={uploadQueue}
+        onDismiss={(id) =>
+          setUploadQueue((prev) => prev.filter((item) => item.id !== id))
+        }
+        onClearDone={() =>
+          setUploadQueue((prev) => prev.filter((item) => item.status !== "done"))
+        }
       />
 
       <ShareModal

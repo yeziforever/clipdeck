@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
+  ChevronDown,
   Clapperboard,
+  FolderPlus,
+  LogOut,
   PanelLeft,
   Plus,
   Search,
@@ -12,14 +16,24 @@ import {
 import { BRAND } from "@/lib/brand";
 import type { ReviewStatus } from "@/lib/mock/data";
 
+export interface ProjectSummaryOption {
+  id: string;
+  name: string;
+}
+
 interface TopBarProps {
   projectName: string;
+  projects?: ProjectSummaryOption[];
+  currentProjectId?: string;
   folderName: string | null;
   sidebarOpen: boolean;
   searchQuery: string;
   statusFilter: ReviewStatus | "all";
   sortBy: "newest" | "title" | "comments";
   onToggleSidebar: () => void;
+  onSelectProject?: (projectId: string) => void;
+  onCreateProject?: () => void;
+  onSignOut?: () => void;
   onSearchChange: (q: string) => void;
   onStatusFilterChange: (status: ReviewStatus | "all") => void;
   onSortChange: (sort: "newest" | "title" | "comments") => void;
@@ -38,12 +52,17 @@ const STATUS_TABS: Array<{ value: ReviewStatus | "all"; label: string }> = [
 
 export function TopBar({
   projectName,
+  projects = [],
+  currentProjectId,
   folderName,
   sidebarOpen,
   searchQuery,
   statusFilter,
   sortBy,
   onToggleSidebar,
+  onSelectProject,
+  onCreateProject,
+  onSignOut,
   onSearchChange,
   onStatusFilterChange,
   onSortChange,
@@ -85,9 +104,56 @@ export function TopBar({
             aria-label="Breadcrumb"
             className="flex min-w-0 items-center gap-1.5 text-[14px]"
           >
-            <span className="truncate font-medium text-text-primary">
-              {projectName}
-            </span>
+            {projects.length > 0 || onCreateProject ? (
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex max-w-[220px] items-center gap-1.5 rounded-md px-2 py-1 font-medium text-text-primary transition-colors hover:bg-surface-hover"
+                  >
+                    <span className="truncate">{projectName}</span>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                  </button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content
+                    align="start"
+                    sideOffset={6}
+                    className="z-50 min-w-[210px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                  >
+                    {projects.map((p) => (
+                      <DropdownMenu.Item
+                        key={p.id}
+                        onSelect={() => onSelectProject?.(p.id)}
+                        className={`flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs outline-none hover:bg-surface-hover ${
+                          p.id === currentProjectId
+                            ? "font-semibold text-accent"
+                            : "text-text-primary"
+                        }`}
+                      >
+                        <span className="truncate">{p.name}</span>
+                      </DropdownMenu.Item>
+                    ))}
+                    {onCreateProject ? (
+                      <>
+                        <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+                        <DropdownMenu.Item
+                          onSelect={onCreateProject}
+                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-accent outline-none hover:bg-surface-hover"
+                        >
+                          <FolderPlus className="h-3.5 w-3.5" />
+                          New Project
+                        </DropdownMenu.Item>
+                      </>
+                    ) : null}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            ) : (
+              <span className="truncate font-medium text-text-primary">
+                {projectName}
+              </span>
+            )}
             {folderName ? (
               <>
                 <span className="text-text-muted">/</span>
@@ -133,12 +199,42 @@ export function TopBar({
             Share
           </button>
 
-          <div
-            title="Aagaman Mythos (Owner)"
-            className="ml-1 flex h-8 w-8 items-center justify-center rounded-full border border-border-strong bg-surface font-mono text-[11px] font-semibold text-text-primary"
-          >
-            AM
-          </div>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button
+                type="button"
+                aria-label="Account menu"
+                className="ml-1 flex h-8 w-8 items-center justify-center rounded-full border border-border-strong bg-surface font-mono text-[11px] font-semibold text-text-primary transition-colors hover:bg-surface-hover"
+              >
+                AM
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                sideOffset={6}
+                className="z-50 min-w-[160px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+              >
+                <DropdownMenu.Item asChild>
+                  <Link
+                    href="/login"
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                  >
+                    Switch Account
+                  </Link>
+                </DropdownMenu.Item>
+                {onSignOut ? (
+                  <DropdownMenu.Item
+                    onSelect={onSignOut}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-danger-fg outline-none hover:bg-danger-bg"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Sign Out
+                  </DropdownMenu.Item>
+                ) : null}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </div>
       </div>
 

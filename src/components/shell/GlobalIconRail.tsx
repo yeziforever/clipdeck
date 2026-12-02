@@ -3,8 +3,6 @@
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  Bell,
-  ChevronRight,
   CloudUpload,
   HelpCircle,
   Home,
@@ -23,7 +21,7 @@ export interface ActivityNotification {
 }
 
 interface GlobalIconRailProps {
-  notifications: ActivityNotification[];
+  notifications?: ActivityNotification[];
   activeUploadPct?: number | null;
   activeUploadEta?: string | null;
   onGoHome: () => void;
@@ -34,7 +32,6 @@ interface GlobalIconRailProps {
 }
 
 export function GlobalIconRail({
-  notifications,
   activeUploadPct = null,
   activeUploadEta = null,
   onGoHome,
@@ -75,71 +72,6 @@ export function GlobalIconRail({
         >
           <Search className="h-[18px] w-[18px]" />
         </button>
-
-        {/* Clickable Notifications Popover */}
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <button
-              type="button"
-              aria-label="Rail notifications"
-              title="Notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
-            >
-              <Bell className="h-[18px] w-[18px]" />
-              {notifications.length > 0 ? (
-                <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-accent" />
-              ) : null}
-            </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              side="right"
-              align="start"
-              sideOffset={10}
-              className="animate-menu-in z-50 w-[300px] rounded-xl border border-border-strong bg-surface p-2.5 shadow-2xl"
-            >
-              <div className="mb-2 flex items-center justify-between px-1">
-                <p className="text-xs font-semibold text-text-primary">
-                  Recent Activity
-                </p>
-                <span className="text-[11px] tabular-nums text-text-muted">
-                  {notifications.length}
-                </span>
-              </div>
-              {notifications.length === 0 ? (
-                <p className="rounded-lg bg-sidebar px-3 py-4 text-center text-xs text-text-muted">
-                  No recent activity yet.
-                </p>
-              ) : (
-                <div className="space-y-1.5">
-                  {notifications.map((item) => (
-                    <DropdownMenu.Item key={item.id} asChild>
-                      <Link
-                        href={item.href}
-                        className="group flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-sidebar p-2.5 text-xs outline-none transition-colors hover:bg-surface-hover focus:bg-surface-hover"
-                      >
-                        <div className="min-w-0">
-                          <p className="leading-snug text-text-primary">
-                            <strong>{item.actor}</strong> {item.action}{" "}
-                            {item.highlight ? (
-                              <span className="font-semibold tabular-nums text-accent">
-                                {item.highlight}
-                              </span>
-                            ) : null}
-                          </p>
-                          <p className="mt-0.5 truncate text-[11.5px] text-text-secondary">
-                            {item.clipTitle} · {item.timeLabel}
-                          </p>
-                        </div>
-                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary" />
-                      </Link>
-                    </DropdownMenu.Item>
-                  ))}
-                </div>
-              )}
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
 
         {/* Upload Icon + Live Progress Underline + Frame.io Speech-Bubble Tooltip */}
         <div className="group/up relative flex flex-col items-center">

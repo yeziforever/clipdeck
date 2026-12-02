@@ -151,9 +151,9 @@ export function TopBar({
                 <DropdownMenu.Trigger asChild>
                   <button
                     type="button"
-                    className="inline-flex max-w-[220px] items-center gap-1.5 rounded-md px-2 py-1 font-medium text-text-primary transition-colors hover:bg-surface-hover"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 font-medium text-text-primary transition-colors hover:bg-surface-hover"
                   >
-                    <span className="truncate">{projectName}</span>
+                    <span>{projectName}</span>
                     <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
                   </button>
                 </DropdownMenu.Trigger>
@@ -161,19 +161,20 @@ export function TopBar({
                   <DropdownMenu.Content
                     align="start"
                     sideOffset={6}
-                    className="z-50 min-w-[210px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                    className="animate-menu-in z-50 min-w-[240px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
                   >
                     {projects.map((p) => (
                       <DropdownMenu.Item
                         key={p.id}
                         onSelect={() => onSelectProject?.(p.id)}
-                        className={`flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs outline-none hover:bg-surface-hover ${
-                          p.id === currentProjectId
-                            ? "font-semibold text-accent"
-                            : "text-text-primary"
+                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover ${
+                          p.id === currentProjectId ? "font-semibold" : ""
                         }`}
                       >
                         <span className="truncate">{p.name}</span>
+                        {p.id === currentProjectId ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-text-primary" />
+                        ) : null}
                       </DropdownMenu.Item>
                     ))}
                     {onCreateProject ? (
@@ -181,9 +182,9 @@ export function TopBar({
                         <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
                         <DropdownMenu.Item
                           onSelect={onCreateProject}
-                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-accent outline-none hover:bg-surface-hover"
+                          className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-text-primary outline-none hover:bg-surface-hover"
                         >
-                          <FolderPlus className="h-3.5 w-3.5" />
+                          <FolderPlus className="h-3.5 w-3.5 text-text-secondary" />
                           New Project
                         </DropdownMenu.Item>
                       </>

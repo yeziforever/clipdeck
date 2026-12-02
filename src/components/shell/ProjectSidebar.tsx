@@ -19,6 +19,8 @@ import { formatBytes } from "@/lib/mock/data";
 interface ProjectSidebarProps {
   project: MockProject;
   open: boolean;
+  widthPx?: number;
+  onWidthChange?: (nextWidth: number) => void;
   selectedFolderId: string | null;
   showDeleted: boolean;
   showShareLinks?: boolean;
@@ -35,6 +37,8 @@ interface ProjectSidebarProps {
 export function ProjectSidebar({
   project,
   open,
+  widthPx = 264,
+  onWidthChange,
   selectedFolderId,
   showDeleted,
   showShareLinks = false,
@@ -49,18 +53,44 @@ export function ProjectSidebar({
 }: ProjectSidebarProps) {
   const [assetsExpanded, setAssetsExpanded] = useState(true);
   const [collectionsExpanded, setCollectionsExpanded] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+
+  const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!onWidthChange) return;
+    e.preventDefault();
+    setIsResizing(true);
+    const startX = e.clientX;
+    const startWidth = widthPx;
+
+    const onMove = (ev: PointerEvent) => {
+      const next = Math.min(420, Math.max(210, startWidth + (ev.clientX - startX)));
+      onWidthChange(Math.round(next));
+    };
+    const onUp = () => {
+      setIsResizing(false);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   return (
     <aside
       aria-label="Project drawer"
       aria-hidden={!open}
-      className={`hidden h-full shrink-0 flex-col overflow-hidden bg-sidebar transition-[width,opacity,transform] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] lg:flex ${
+      style={{ width: open ? `${widthPx}px` : "0px" }}
+      className={`relative hidden h-full shrink-0 flex-col overflow-hidden bg-sidebar lg:flex ${
+        isResizing
+          ? "transition-none select-none"
+          : "transition-[width,opacity,transform] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)]"
+      } ${
         open
-          ? "w-[252px] translate-x-0 border-r border-border-subtle opacity-100"
-          : "pointer-events-none w-0 -translate-x-3 border-r-0 opacity-0"
+          ? "translate-x-0 border-r border-border-subtle opacity-100"
+          : "pointer-events-none -translate-x-3 border-r-0 opacity-0"
       }`}
     >
-      <div className="flex h-full w-[252px] flex-col">
+      <div className="flex h-full w-full flex-col">
         {/* Project Header Row (1:1 Frame.io Wave Tile + Name + Members + Switcher Chevron) */}
         <div className="flex items-center justify-between gap-2 px-3.5 pb-3 pt-3.5">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -284,6 +314,25 @@ export function ProjectSidebar({
           </div>
         </div>
       </div>
+
+      {/* Frame.io-Style Draggable Resize Handle with Glowing Pill Indicator */}
+      {open && onWidthChange ? (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize project sidebar"
+          onPointerDown={handleResizePointerDown}
+          className="group/resize absolute inset-y-0 right-0 z-20 flex w-2 cursor-col-resize items-center justify-end"
+        >
+          <span
+            className={`h-14 w-1 rounded-full transition-all duration-150 ${
+              isResizing
+                ? "bg-cta opacity-100"
+                : "bg-cta/80 opacity-0 group-hover/resize:opacity-100"
+            }`}
+          />
+        </div>
+      ) : null}
     </aside>
   );
 }

@@ -46,6 +46,29 @@ import {
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEMO_DELETED_KEY = "clipdeck_demo_deleted_v1";
+const DEMO_PURGED_KEY = "clipdeck_demo_purged_v1";
+
+function readIdList(key: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeIdList(key: string, ids: string[]): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(Array.from(new Set(ids))));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 interface ApiAssetRow {
   id: string;
@@ -97,7 +120,26 @@ export default function ProjectPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useState(264);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+
+  // Hydrate persisted demo soft-deletes & permanent deletes across reloads
+  useEffect(() => {
+    if (isLiveUuid) return;
+    const deletedSet = new Set(readIdList(DEMO_DELETED_KEY));
+    const purgedSet = new Set(readIdList(DEMO_PURGED_KEY));
+    if (deletedSet.size === 0 && purgedSet.size === 0) return;
+    setAssets(
+      MOCK_ASSETS.filter(
+        (a) => !deletedSet.has(a.id) && !purgedSet.has(a.id)
+      )
+    );
+    setDeletedDemoAssets(
+      MOCK_ASSETS.filter(
+        (a) => deletedSet.has(a.id) && !purgedSet.has(a.id)
+      )
+    );
+  }, [isLiveUuid]);
   const [showDeleted, setShowDeleted] = useState(false);
   const [showShareLinks, setShowShareLinks] = useState(false);
   const [shareLinksList, setShareLinksList] = useState<ShareLinkSummary[]>(
@@ -749,7 +791,14 @@ export default function ProjectPage() {
 
     if (!isLiveUuid) {
       if (targets.length > 0) {
-        setDeletedDemoAssets((prev) => [...targets, ...prev]);
+        setDeletedDemoAssets((prev) => {
+          const next = [...targets, ...prev];
+          writeIdList(
+            DEMO_DELETED_KEY,
+            next.map((a) => a.id)
+          );
+          return next;
+        });
       }
       return;
     }
@@ -786,7 +835,18 @@ export default function ProjectPage() {
     await new Promise((resolve) => window.setTimeout(resolve, 240));
 
     if (!isLiveUuid) {
-      setDeletedDemoAssets((prev) => prev.filter((a) => !idSet.has(a.id)));
+      setDeletedDemoAssets((prev) => {
+        const next = prev.filter((a) => !idSet.has(a.id));
+        writeIdList(
+          DEMO_DELETED_KEY,
+          next.map((a) => a.id)
+        );
+        return next;
+      });
+      writeIdList(DEMO_PURGED_KEY, [
+        ...readIdList(DEMO_PURGED_KEY),
+        ...ids,
+      ]);
     } else {
       setAssets((prev) => prev.filter((a) => !idSet.has(a.id)));
       if (workspaceId) {
@@ -824,7 +884,14 @@ export default function ProjectPage() {
   const handleRestoreAsset = async (assetId: string) => {
     if (!isLiveUuid) {
       const target = deletedDemoAssets.find((a) => a.id === assetId);
-      setDeletedDemoAssets((prev) => prev.filter((a) => a.id !== assetId));
+      setDeletedDemoAssets((prev) => {
+        const next = prev.filter((a) => a.id !== assetId);
+        writeIdList(
+          DEMO_DELETED_KEY,
+          next.map((a) => a.id)
+        );
+        return next;
+      });
       if (target) setAssets((prev) => [target, ...prev]);
       return;
     }
@@ -1016,6 +1083,8 @@ export default function ProjectPage() {
         <ProjectSidebar
           project={project}
           open={sidebarOpen}
+          widthPx={sidebarWidth}
+          onWidthChange={setSidebarWidth}
           selectedFolderId={selectedFolderId}
           showDeleted={showDeleted}
           showShareLinks={showShareLinks}

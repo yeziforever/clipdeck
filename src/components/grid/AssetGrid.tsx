@@ -8,6 +8,7 @@ import { AssetCard } from "./AssetCard";
 interface AssetGridProps {
   assets: MockAsset[];
   selectedIds: Set<string>;
+  workspaceId?: string | null;
   isLoading?: boolean;
   errorMessage?: string | null;
   emptyTitle?: string;
@@ -21,6 +22,7 @@ interface AssetGridProps {
 export function AssetGrid({
   assets,
   selectedIds,
+  workspaceId,
   isLoading = false,
   errorMessage = null,
   emptyTitle = "No assets found",
@@ -138,6 +140,11 @@ export function AssetGrid({
             key={asset.id}
             asset={asset}
             selected={selectedIds.has(asset.id)}
+            reviewHref={
+              workspaceId
+                ? `/review/${asset.id}?workspaceId=${workspaceId}`
+                : `/review/${asset.id}`
+            }
             onToggleSelect={onToggleSelect}
             onStatusChange={onStatusChange}
           />

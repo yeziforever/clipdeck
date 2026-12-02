@@ -1,19 +1,66 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   MOCK_ASSETS,
   MOCK_PROJECT,
   type MockAsset,
+  type MockProject,
   type ReviewStatus,
 } from "@/lib/mock/data";
 import { AssetGrid } from "@/components/grid/AssetGrid";
 import { ShareModal } from "@/components/share/ShareModal";
 import { ProjectSidebar } from "@/components/shell/ProjectSidebar";
 import { TopBar } from "@/components/shell/TopBar";
+import { UploadModal } from "@/components/upload/UploadModal";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface ApiAssetRow {
+  id: string;
+  projectId: string;
+  folderId: string | null;
+  title: string;
+  reviewStatus: ReviewStatus;
+  activeVersionId: string | null;
+  createdAt: string;
+  posterUrl: string | null;
+  spriteUrl: string | null;
+  commentCount: number;
+  activeVersion: {
+    id: string;
+    versionNumber: number;
+    sizeBytes: number;
+    durationMs: number;
+    fpsNum: number;
+    fpsDen: number;
+    isVfr: boolean;
+    dropFrame: boolean;
+    width: number;
+    height: number;
+    createdAt: string;
+  } | null;
+}
 
 export default function ProjectPage() {
-  const [assets, setAssets] = useState<MockAsset[]>(MOCK_ASSETS);
+  const params = useParams<{ projectId: string }>();
+  const searchParams = useSearchParams();
+  const projectId = params.projectId;
+  const isLiveUuid = UUID_RE.test(projectId);
+  const workspaceIdFromUrl = searchParams.get("workspaceId");
+
+  const [workspaceId, setWorkspaceId] = useState<string | null>(
+    workspaceIdFromUrl
+  );
+  const [project, setProject] = useState<MockProject>(MOCK_PROJECT);
+  const [assets, setAssets] = useState<MockAsset[]>(
+    isLiveUuid ? [] : MOCK_ASSETS
+  );
+  const [isLoading, setIsLoading] = useState(isLiveUuid);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [showDeleted, setShowDeleted] = useState(false);
@@ -24,14 +71,129 @@ export default function ProjectPage() {
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [shareOpen, setShareOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
+  const loadLiveProject = useCallback(async () => {
+    if (!isLiveUuid) return;
+    setIsLoading(true);
+    setErrorMessage(null);
+
+    try {
+      let wsId = workspaceIdFromUrl ?? workspaceId;
+      if (!wsId) {
+        const wsRes = await fetch("/api/workspaces");
+        if (wsRes.status === 401) {
+          setErrorMessage("Please sign in at /login to view this workspace.");
+          setIsLoading(false);
+          return;
+        }
+        const wsData = (await wsRes.json()) as {
+          workspaces: Array<{ id: string }>;
+        };
+        wsId = wsData.workspaces[0]?.id ?? null;
+        if (wsId) setWorkspaceId(wsId);
+      }
+
+      if (!wsId) {
+        setErrorMessage("No workspace found for your account.");
+        setIsLoading(false);
+        return;
+      }
+
+      const [projRes, foldersRes, assetsRes] = await Promise.all([
+        fetch(`/api/projects?workspaceId=${encodeURIComponent(wsId)}`),
+        fetch(
+          `/api/projects/${projectId}/folders?workspaceId=${encodeURIComponent(wsId)}`
+        ),
+        fetch(
+          `/api/projects/${projectId}/assets?workspaceId=${encodeURIComponent(wsId)}&includeDeleted=${showDeleted ? "true" : "false"}`
+        ),
+      ]);
+
+      if (!assetsRes.ok) {
+        throw new Error(`Failed to load project assets (${assetsRes.status})`);
+      }
+
+      const projData = (await projRes.json()) as {
+        projects?: Array<{ id: string; name: string }>;
+      };
+      const foldersData = (await foldersRes.json()) as {
+        folders?: Array<{ id: string; name: string }>;
+      };
+      const assetsData = (await assetsRes.json()) as { assets: ApiAssetRow[] };
+
+      const matchedProject = projData.projects?.find((p) => p.id === projectId);
+      const mappedAssets: MockAsset[] = assetsData.assets.map((row) => ({
+        id: row.id,
+        projectId: row.projectId,
+        folderId: row.folderId,
+        title: row.title,
+        reviewStatus: row.reviewStatus,
+        activeVersionId: row.activeVersionId ?? row.activeVersion?.id ?? row.id,
+        commentCount: row.commentCount,
+        uploadedBy: "Studio Member",
+        createdAtLabel: new Date(row.createdAt).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+        }),
+        versions: row.activeVersion
+          ? [
+              {
+                id: row.activeVersion.id,
+                versionNumber: row.activeVersion.versionNumber,
+                videoUrl: "",
+                posterUrl: row.posterUrl ?? "",
+                spriteUrl: row.spriteUrl ?? "",
+                sizeBytes: row.activeVersion.sizeBytes,
+                durationMs: row.activeVersion.durationMs,
+                fpsNum: row.activeVersion.fpsNum,
+                fpsDen: row.activeVersion.fpsDen,
+                isVfr: row.activeVersion.isVfr,
+                dropFrame: row.activeVersion.dropFrame,
+                width: row.activeVersion.width || 1920,
+                height: row.activeVersion.height || 1080,
+                uploadedBy: "Studio Member",
+                createdAt: row.activeVersion.createdAt,
+              },
+            ]
+          : [],
+      }));
+
+      setProject({
+        id: projectId,
+        name: matchedProject?.name ?? "Studio Project",
+        memberCount: 1,
+        totalSizeBytes: mappedAssets.reduce(
+          (sum, a) => sum + (a.versions[0]?.sizeBytes ?? 0),
+          0
+        ),
+        folders: (foldersData.folders ?? []).map((f) => ({
+          id: f.id,
+          name: f.name,
+          assetCount: mappedAssets.filter((a) => a.folderId === f.id).length,
+        })),
+      });
+      setAssets(mappedAssets);
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Failed to load project."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [isLiveUuid, projectId, showDeleted, workspaceId, workspaceIdFromUrl]);
+
+  useEffect(() => {
+    void loadLiveProject();
+  }, [loadLiveProject]);
+
   const activeFolder =
-    MOCK_PROJECT.folders.find((f) => f.id === selectedFolderId) ?? null;
+    project.folders.find((f) => f.id === selectedFolderId) ?? null;
 
   const filteredAssets = useMemo(() => {
-    if (showDeleted) return [];
+    if (!isLiveUuid && showDeleted) return [];
     const q = searchQuery.trim().toLowerCase();
 
     const list = assets.filter((asset) => {
@@ -50,7 +212,15 @@ export default function ProjectPage() {
       return [...list].sort((a, b) => b.commentCount - a.commentCount);
     }
     return list;
-  }, [assets, selectedFolderId, showDeleted, searchQuery, statusFilter, sortBy]);
+  }, [
+    isLiveUuid,
+    assets,
+    selectedFolderId,
+    showDeleted,
+    searchQuery,
+    statusFilter,
+    sortBy,
+  ]);
 
   const handleToggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -71,12 +241,17 @@ export default function ProjectPage() {
     });
   };
 
-  const handleStatusChange = (id: string, nextStatus: ReviewStatus) => {
+  const handleStatusChange = async (id: string, nextStatus: ReviewStatus) => {
     setAssets((prev) =>
-      prev.map((a) =>
-        a.id === id ? { ...a, reviewStatus: nextStatus } : a
-      )
+      prev.map((a) => (a.id === id ? { ...a, reviewStatus: nextStatus } : a))
     );
+    if (isLiveUuid && workspaceId) {
+      await fetch(`/api/assets/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId, reviewStatus: nextStatus }),
+      });
+    }
   };
 
   const handleResetFilters = () => {
@@ -89,8 +264,10 @@ export default function ProjectPage() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas">
       <TopBar
-        projectName={MOCK_PROJECT.name}
-        folderName={showDeleted ? "Recently Deleted" : activeFolder?.name ?? null}
+        projectName={project.name}
+        folderName={
+          showDeleted ? "Recently Deleted" : activeFolder?.name ?? null
+        }
         sidebarOpen={sidebarOpen}
         searchQuery={searchQuery}
         statusFilter={statusFilter}
@@ -99,13 +276,14 @@ export default function ProjectPage() {
         onSearchChange={setSearchQuery}
         onStatusFilterChange={setStatusFilter}
         onSortChange={setSortBy}
+        onOpenUploadModal={() => setUploadOpen(true)}
         onOpenShareModal={() => setShareOpen(true)}
         searchInputRef={searchInputRef}
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <ProjectSidebar
-          project={MOCK_PROJECT}
+          project={project}
           open={sidebarOpen}
           selectedFolderId={selectedFolderId}
           showDeleted={showDeleted}
@@ -121,17 +299,26 @@ export default function ProjectPage() {
           <AssetGrid
             assets={filteredAssets}
             selectedIds={selectedIds}
+            workspaceId={isLiveUuid ? workspaceId : null}
+            isLoading={isLoading}
+            errorMessage={errorMessage}
             emptyTitle={
-              showDeleted ? "Recently Deleted is empty" : "No matching clips"
+              showDeleted
+                ? "Recently Deleted is empty"
+                : isLiveUuid && assets.length === 0
+                  ? "No clips in this deck yet"
+                  : "No matching clips"
             }
             emptyDescription={
               showDeleted
                 ? "Soft-deleted clips stay here for 30 days before automated cleanup."
-                : "Try clearing your search or status filter."
+                : isLiveUuid && assets.length === 0
+                  ? "Click Upload in the top right to upload your first faststart H.264 .mp4 clip."
+                  : "Try clearing your search or status filter."
             }
             onToggleSelect={handleToggleSelect}
             onToggleSelectAll={handleToggleSelectAll}
-            onStatusChange={handleStatusChange}
+            onStatusChange={(id, next) => void handleStatusChange(id, next)}
             onResetFilters={
               showDeleted ||
               selectedFolderId !== null ||
@@ -144,10 +331,21 @@ export default function ProjectPage() {
         </main>
       </div>
 
+      <UploadModal
+        open={uploadOpen}
+        onOpenChange={setUploadOpen}
+        workspaceId={isLiveUuid ? workspaceId : null}
+        projectId={projectId}
+        folderId={selectedFolderId}
+        onUploaded={() => void loadLiveProject()}
+      />
+
       <ShareModal
         open={shareOpen}
         onOpenChange={setShareOpen}
-        projectName={MOCK_PROJECT.name}
+        projectName={project.name}
+        workspaceId={isLiveUuid ? workspaceId : null}
+        projectId={isLiveUuid ? projectId : null}
       />
     </div>
   );

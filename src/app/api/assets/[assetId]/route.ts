@@ -1,14 +1,119 @@
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getDb } from "@/db";
+import { assets, assetVersions } from "@/db/schema";
 import { getServerSession } from "@/lib/auth";
-import { AuthorizationError } from "@/lib/auth/rbac";
+import {
+  AuthorizationError,
+  requireWorkspacePermission,
+} from "@/lib/auth/rbac";
 import {
   ReviewNotFoundError,
   softDeleteAsset,
   updateAsset,
 } from "@/lib/review/service";
+import { getStorageProvider } from "@/lib/storage";
 
 const uuidSchema = z.string().uuid();
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ assetId: string }> }
+) {
+  const session = await getServerSession();
+  if (!session?.user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { assetId } = await context.params;
+  const workspaceId = new URL(request.url).searchParams.get("workspaceId");
+  if (
+    !uuidSchema.safeParse(assetId).success ||
+    !uuidSchema.safeParse(workspaceId).success
+  ) {
+    return NextResponse.json(
+      { error: "Valid assetId and workspaceId are required" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await requireWorkspacePermission({
+      userId: session.user.id,
+      workspaceId: workspaceId!,
+      action: "project:read",
+    });
+
+    const db = getDb();
+    const [asset] = await db
+      .select()
+      .from(assets)
+      .where(
+        and(
+          eq(assets.id, assetId),
+          eq(assets.workspaceId, workspaceId!),
+          isNull(assets.deletedAt)
+        )
+      )
+      .limit(1);
+
+    if (!asset) {
+      return NextResponse.json({ error: "Asset not found" }, { status: 404 });
+    }
+
+    const versions = await db
+      .select()
+      .from(assetVersions)
+      .where(
+        and(
+          eq(assetVersions.assetId, asset.id),
+          eq(assetVersions.workspaceId, workspaceId!)
+        )
+      )
+      .orderBy(desc(assetVersions.versionNumber));
+
+    const storage = getStorageProvider();
+    const signedVersions = await Promise.all(
+      versions.map(async (v) => ({
+        ...v,
+        videoUrl:
+          v.uploadStatus === "ready"
+            ? (
+                await storage.getSignedReadUrl({
+                  key: v.storageKey,
+                  kind: "video",
+                  expiresInSeconds: 3_600,
+                })
+              ).url
+            : null,
+        posterUrl: v.posterKey
+          ? (
+              await storage.getSignedReadUrl({
+                key: v.posterKey,
+                kind: "poster",
+              })
+            ).url
+          : null,
+        spriteUrl: v.spriteKey
+          ? (
+              await storage.getSignedReadUrl({
+                key: v.spriteKey,
+                kind: "sprite",
+              })
+            ).url
+          : null,
+      }))
+    );
+
+    return NextResponse.json({ asset, versions: signedVersions });
+  } catch (err) {
+    if (err instanceof AuthorizationError) {
+      return NextResponse.json({ error: err.message }, { status: err.statusCode });
+    }
+    throw err;
+  }
+}
 
 const patchAssetSchema = z.object({
   workspaceId: z.string().uuid(),

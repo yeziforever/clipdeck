@@ -8,23 +8,61 @@ interface ShareModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   projectName: string;
+  workspaceId?: string | null;
+  projectId?: string | null;
 }
 
 export function ShareModal({
   open,
   onOpenChange,
   projectName,
+  workspaceId,
+  projectId,
 }: ShareModalProps) {
   const [requirePassword, setRequirePassword] = useState(true);
   const [password, setPassword] = useState("mythos2026");
   const [allowComments, setAllowComments] = useState(true);
   const [allowDownloads, setAllowDownloads] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const isLiveMode = Boolean(workspaceId && projectId);
   const shareUrl =
-    typeof window !== "undefined"
+    generatedUrl ??
+    (typeof window !== "undefined"
       ? `${window.location.origin}/s/demo-mythos-review`
-      : "/s/demo-mythos-review";
+      : "/s/demo-mythos-review");
+
+  const handleCreateLiveLink = async () => {
+    if (!workspaceId || !projectId) return;
+    setCreating(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/share-links`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          scopeType: "project",
+          password: requirePassword ? password : null,
+          allowComments,
+          allowDownloads,
+        }),
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(err.error ?? `Failed to create share link (${res.status})`);
+      }
+      const data = (await res.json()) as { shareUrl: string };
+      setGeneratedUrl(data.shareUrl);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not create link");
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const handleCopy = async () => {
     try {
@@ -135,7 +173,26 @@ export function ShareModal({
             </div>
           </div>
 
+          {errorMsg ? (
+            <div
+              role="alert"
+              className="mt-3 rounded-md bg-danger-bg px-3 py-2 text-xs text-danger-fg"
+            >
+              {errorMsg}
+            </div>
+          ) : null}
+
           <div className="mt-5 flex items-center justify-end gap-2">
+            {isLiveMode && !generatedUrl ? (
+              <button
+                type="button"
+                disabled={creating}
+                onClick={() => void handleCreateLiveLink()}
+                className="rounded-md bg-cta px-3 py-1.5 text-xs font-semibold text-cta-ink hover:bg-cta-hover disabled:opacity-50"
+              >
+                {creating ? "Creating..." : "Create Share Link"}
+              </button>
+            ) : null}
             <Dialog.Close asChild>
               <button
                 type="button"

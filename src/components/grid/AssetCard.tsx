@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MessageSquare } from "lucide-react";
+import { Film, MessageSquare } from "lucide-react";
 import type { MockAsset, ReviewStatus } from "@/lib/mock/data";
 import { formatAspectRatio } from "@/lib/projection";
 import { formatShortDuration } from "@/lib/timecode";
@@ -11,6 +11,7 @@ import { StatusPill } from "./StatusPill";
 interface AssetCardProps {
   asset: MockAsset;
   selected: boolean;
+  reviewHref?: string;
   onToggleSelect: (id: string) => void;
   onStatusChange: (id: string, next: ReviewStatus) => void;
 }
@@ -22,6 +23,7 @@ const TOTAL_SPRITE_FRAMES = SPRITE_COLS * SPRITE_ROWS;
 export function AssetCard({
   asset,
   selected,
+  reviewHref,
   onToggleSelect,
   onStatusChange,
 }: AssetCardProps) {
@@ -73,17 +75,17 @@ export function AssetCard({
         onMouseLeave={() => setScrubFraction(null)}
       >
         <Link
-          href={`/review/${asset.id}`}
+          href={reviewHref ?? `/review/${asset.id}`}
           aria-label={`Open ${asset.title} in review player`}
           className="flex h-full w-full items-center justify-center"
         >
-          {scrubFraction !== null && spriteLoaded ? (
+          {scrubFraction !== null && spriteLoaded && activeVersion.spriteUrl ? (
             <div
               role="img"
               aria-label={`Preview frame ${frameIndex + 1}`}
               className="max-h-full max-w-full"
               style={{
-                aspectRatio: `${activeVersion.width} / ${activeVersion.height}`,
+                aspectRatio: `${activeVersion.width || 16} / ${activeVersion.height || 9}`,
                 height: activeVersion.height >= activeVersion.width ? "100%" : "auto",
                 width: activeVersion.width > activeVersion.height ? "100%" : "auto",
                 backgroundImage: `url(${activeVersion.spriteUrl})`,
@@ -92,13 +94,18 @@ export function AssetCard({
                 backgroundRepeat: "no-repeat",
               }}
             />
-          ) : (
+          ) : activeVersion.posterUrl ? (
             <img
               src={activeVersion.posterUrl}
               alt={asset.title}
               loading="lazy"
               className="h-full w-full object-contain"
             />
+          ) : (
+            <div className="flex flex-col items-center gap-1.5 text-text-muted">
+              <Film className="h-7 w-7 opacity-60" />
+              <span className="font-mono text-[10px]">MP4 Ready</span>
+            </div>
           )}
         </Link>
 
@@ -158,7 +165,7 @@ export function AssetCard({
       <div className="flex flex-col gap-1.5 px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
           <Link
-            href={`/review/${asset.id}`}
+            href={reviewHref ?? `/review/${asset.id}`}
             title={asset.title}
             className="min-w-0 flex-1 truncate text-[12px] font-medium text-text-primary transition-colors hover:text-accent"
           >

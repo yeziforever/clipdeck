@@ -49,7 +49,18 @@ interface ReviewPlayerProps {
   initialComments: MockComment[];
   guestMode?: boolean;
   guestName?: string;
+  backHref?: string;
   onOpenShareModal?: () => void;
+  onStatusChange?: (next: ReviewStatus) => Promise<void> | void;
+  onPersistComment?: (input: {
+    versionId: string;
+    body: string;
+    parentId: string | null;
+    timecodeMs: number | null;
+    frameNumber: number | null;
+    shapes: AnnotationShape[];
+  }) => Promise<MockComment | null>;
+  onPersistResolve?: (commentId: string, nextResolved: boolean) => Promise<void> | void;
 }
 
 const SPEED_OPTIONS = [0.5, 1, 1.5, 2] as const;
@@ -59,7 +70,11 @@ export function ReviewPlayer({
   initialComments,
   guestMode = false,
   guestName,
+  backHref,
   onOpenShareModal,
+  onStatusChange,
+  onPersistComment,
+  onPersistResolve,
 }: ReviewPlayerProps) {
   const [selectedVersionId, setSelectedVersionId] = useState(
     asset.activeVersionId
@@ -252,7 +267,7 @@ export function ReviewPlayer({
     }
   };
 
-  const handleSubmitComment = (input: {
+  const handleSubmitComment = async (input: {
     body: string;
     parentId: string | null;
     timecodeMs: number | null;
@@ -267,7 +282,15 @@ export function ReviewPlayer({
       .slice(0, 2)
       .toUpperCase();
 
-    const newComment: MockComment = {
+    let savedComment: MockComment | null = null;
+    if (onPersistComment) {
+      savedComment = await onPersistComment({
+        versionId: version.id,
+        ...input,
+      });
+    }
+
+    const newComment: MockComment = savedComment ?? {
       id: `cmt_${Date.now()}`,
       assetVersionId: version.id,
       parentId: input.parentId,
@@ -294,11 +317,14 @@ export function ReviewPlayer({
   };
 
   const handleToggleResolve = (commentId: string) => {
+    const target = comments.find((c) => c.id === commentId);
+    const nextResolved = !(target?.isResolved ?? false);
     setComments((prev) =>
       prev.map((c) =>
-        c.id === commentId ? { ...c, isResolved: !c.isResolved } : c
+        c.id === commentId ? { ...c, isResolved: nextResolved } : c
       )
     );
+    void onPersistResolve?.(commentId, nextResolved);
   };
 
   const activeComment = versionComments.find((c) => c.id === activeCommentId);
@@ -339,7 +365,7 @@ export function ReviewPlayer({
         <div className="flex min-w-0 items-center gap-3">
           {!guestMode ? (
             <Link
-              href={`/projects/${asset.projectId}`}
+              href={backHref ?? `/projects/${asset.projectId}`}
               aria-label="Back to project grid"
               className="flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle bg-surface text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
             >
@@ -380,7 +406,14 @@ export function ReviewPlayer({
           <StatusPill
             status={reviewStatus}
             readOnly={guestMode}
-            onChange={guestMode ? undefined : setReviewStatus}
+            onChange={
+              guestMode
+                ? undefined
+                : (next) => {
+                    setReviewStatus(next);
+                    void onStatusChange?.(next);
+                  }
+            }
           />
           {!guestMode && onOpenShareModal ? (
             <button

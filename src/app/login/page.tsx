@@ -1,0 +1,240 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Clapperboard, Loader2 } from "lucide-react";
+import { authClient } from "@/lib/auth/client";
+import { BRAND } from "@/lib/brand";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const navigateToFirstProject = async () => {
+    const wsRes = await fetch("/api/workspaces");
+    if (!wsRes.ok) {
+      throw new Error("Signed in, but could not load workspaces.");
+    }
+    const wsData = (await wsRes.json()) as {
+      workspaces: Array<{ id: string; name: string }>;
+    };
+
+    let workspaceId = wsData.workspaces[0]?.id;
+    if (!workspaceId) {
+      const createWs = await fetch("/api/workspaces", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim() ? `${name.trim()}'s Studio` : "My Studio",
+        }),
+      });
+      if (!createWs.ok) throw new Error("Failed to initialize workspace.");
+      const created = (await createWs.json()) as { workspace: { id: string } };
+      workspaceId = created.workspace.id;
+    }
+
+    const projRes = await fetch(
+      `/api/projects?workspaceId=${encodeURIComponent(workspaceId)}`
+    );
+    const projData = (await projRes.json()) as {
+      projects: Array<{ id: string }>;
+    };
+
+    let projectId = projData.projects[0]?.id;
+    if (!projectId) {
+      const createProj = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          workspaceId,
+          name: "Client Review Deck",
+        }),
+      });
+      if (!createProj.ok) throw new Error("Failed to initialize project.");
+      const created = (await createProj.json()) as { project: { id: string } };
+      projectId = created.project.id;
+    }
+
+    router.push(`/projects/${projectId}?workspaceId=${workspaceId}`);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      if (mode === "signup") {
+        const res = await authClient.signUp.email({
+          name: name.trim() || "Editor",
+          email: email.trim(),
+          password,
+        });
+        if (res.error) {
+          setError(res.error.message ?? "Sign up failed.");
+          return;
+        }
+      } else {
+        const res = await authClient.signIn.email({
+          email: email.trim(),
+          password,
+        });
+        if (res.error) {
+          setError(res.error.message ?? "Invalid email or password.");
+          return;
+        }
+      }
+
+      await navigateToFirstProject();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Authentication failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-4">
+      <div className="w-full max-w-sm rounded-xl border border-border-strong bg-sidebar p-6 shadow-2xl">
+        <div className="mb-5 flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cta text-cta-ink">
+            <Clapperboard className="h-4 w-4" />
+          </div>
+          <div>
+            <h1 className="text-sm font-bold tracking-tight text-text-primary">
+              {BRAND.name}
+            </h1>
+            <p className="text-xs text-text-secondary">
+              {mode === "signin"
+                ? "Sign in to your review studio"
+                : "Create your free studio workspace"}
+            </p>
+          </div>
+        </div>
+
+        <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-surface p-1 text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("signin");
+              setError(null);
+            }}
+            className={`rounded-md py-1.5 font-medium transition-colors ${
+              mode === "signin"
+                ? "bg-surface-hover text-text-primary"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("signup");
+              setError(null);
+            }}
+            className={`rounded-md py-1.5 font-medium transition-colors ${
+              mode === "signup"
+                ? "bg-surface-hover text-text-primary"
+                : "text-text-secondary hover:text-text-primary"
+            }`}
+          >
+            Create Account
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {mode === "signup" ? (
+            <div>
+              <label
+                htmlFor="auth-name"
+                className="mb-1 block text-xs font-medium text-text-secondary"
+              >
+                Your Name
+              </label>
+              <input
+                id="auth-name"
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Aagaman Mythos"
+                className="h-9 w-full rounded-md border border-border-subtle bg-surface px-3 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+              />
+            </div>
+          ) : null}
+
+          <div>
+            <label
+              htmlFor="auth-email"
+              className="mb-1 block text-xs font-medium text-text-secondary"
+            >
+              Email
+            </label>
+            <input
+              id="auth-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="editor@studio.com"
+              className="h-9 w-full rounded-md border border-border-subtle bg-surface px-3 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="auth-password"
+              className="mb-1 block text-xs font-medium text-text-secondary"
+            >
+              Password
+            </label>
+            <input
+              id="auth-password"
+              type="password"
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Minimum 8 characters"
+              className="h-9 w-full rounded-md border border-border-subtle bg-surface px-3 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          {error ? (
+            <div
+              role="alert"
+              className="rounded-md bg-danger-bg px-3 py-2 text-xs text-danger-fg"
+            >
+              {error}
+            </div>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-cta text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover disabled:opacity-60"
+          >
+            {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {mode === "signin" ? "Sign In" : "Create Studio Account"}
+          </button>
+        </form>
+
+        <div className="mt-4 border-t border-border-subtle pt-3 text-center">
+          <Link
+            href="/projects/mythos-feedback"
+            className="text-xs text-text-secondary transition-colors hover:text-accent"
+          >
+            Preview Demo Deck (no account needed) →
+          </Link>
+        </div>
+      </div>
+    </main>
+  );
+}

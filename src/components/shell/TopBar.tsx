@@ -23,6 +23,7 @@ interface TopBarProps {
   onSearchChange: (q: string) => void;
   onStatusFilterChange: (status: ReviewStatus | "all") => void;
   onSortChange: (sort: "newest" | "title" | "comments") => void;
+  onOpenUploadModal?: () => void;
   onOpenShareModal: () => void;
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
 }
@@ -46,6 +47,7 @@ export function TopBar({
   onSearchChange,
   onStatusFilterChange,
   onSortChange,
+  onOpenUploadModal,
   onOpenShareModal,
   searchInputRef,
 }: TopBarProps) {
@@ -115,7 +117,7 @@ export function TopBar({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            title="Upload pipeline wired in Phase 2"
+            onClick={onOpenUploadModal}
             className="flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 text-[12px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
           >
             <Plus className="h-3.5 w-3.5 text-text-secondary" />

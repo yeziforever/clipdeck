@@ -1,3 +1,4 @@
+import { GoogleDriveStorageProvider } from "./gdrive";
 import { LocalDiskStorageProvider } from "./local";
 import { S3StorageProvider } from "./s3";
 import type { StorageProvider } from "./types";
@@ -9,13 +10,16 @@ export function getStorageProvider(): StorageProvider {
 
   const mode = process.env.STORAGE_PROVIDER ?? "local";
   cachedProvider =
-    mode === "s3"
-      ? new S3StorageProvider()
-      : new LocalDiskStorageProvider();
+    mode === "gdrive"
+      ? new GoogleDriveStorageProvider()
+      : mode === "s3"
+        ? new S3StorageProvider()
+        : new LocalDiskStorageProvider();
 
   return cachedProvider;
 }
 
 export * from "./types";
+export { GoogleDriveStorageProvider } from "./gdrive";
 export { LocalDiskStorageProvider } from "./local";
 export { S3StorageProvider } from "./s3";

@@ -17,7 +17,7 @@ export interface SignedUrlResult {
 }
 
 export interface StorageProvider {
-  readonly providerName: "local" | "s3";
+  readonly providerName: "local" | "s3" | "gdrive";
 
   initMultipartUpload(params: {
     key: string;

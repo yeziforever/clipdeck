@@ -120,6 +120,33 @@ export default function ProjectPage() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState(264);
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [storageQuotaInfo, setStorageQuotaInfo] = useState<{
+    usedBytes: number | null;
+    limitBytes: number;
+  }>({ usedBytes: null, limitBytes: 10 * 1024 ** 3 });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/storage/quota")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: { usedBytes?: number | null; limitBytes?: number } | null
+        ) => {
+          if (!cancelled && data && typeof data.limitBytes === "number") {
+            setStorageQuotaInfo({
+              usedBytes:
+                typeof data.usedBytes === "number" ? data.usedBytes : null,
+              limitBytes: data.limitBytes,
+            });
+          }
+        }
+      )
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Hydrate demo assets after filtering persisted soft-deletes & permanent deletes (zero flash)
   useEffect(() => {
@@ -1087,12 +1114,17 @@ export default function ProjectPage() {
           showDeleted={showDeleted}
           showShareLinks={showShareLinks}
           shareLinkCount={shareLinksList.filter((l) => !l.revokedAt).length}
-          storageUsedBytes={assets.reduce((acc, asset) => {
-            const active =
-              asset.versions.find((v) => v.id === asset.activeVersionId) ??
-              asset.versions[0];
-            return acc + (active?.sizeBytes ?? 0);
-          }, 0)}
+          storageUsedBytes={
+            storageQuotaInfo.usedBytes !== null
+              ? storageQuotaInfo.usedBytes
+              : assets.reduce((acc, asset) => {
+                  const active =
+                    asset.versions.find((v) => v.id === asset.activeVersionId) ??
+                    asset.versions[0];
+                  return acc + (active?.sizeBytes ?? 0);
+                }, 0)
+          }
+          storageQuotaBytes={storageQuotaInfo.limitBytes}
           onSelectFolder={(folderId) => {
             setShowDeleted(false);
             setShowShareLinks(false);

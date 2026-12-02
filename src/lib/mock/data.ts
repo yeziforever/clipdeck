@@ -450,11 +450,20 @@ export const MOCK_COMMENTS: MockComment[] = [
 ];
 
 export function formatBytes(bytes: number): string {
-  if (bytes >= 1_000_000_000) {
-    return `${(bytes / 1_000_000_000).toFixed(2)} GB`;
+  if (bytes <= 0) return "0 B";
+  const TB = 1024 ** 4;
+  const GB = 1024 ** 3;
+  const MB = 1024 ** 2;
+  if (bytes >= TB) {
+    const val = bytes / TB;
+    return `${val % 1 < 0.01 ? Math.round(val) : val.toFixed(2)} TB`;
   }
-  if (bytes >= 1_000_000) {
-    return `${(bytes / 1_000_000).toFixed(0)} MB`;
+  if (bytes >= GB) {
+    const val = bytes / GB;
+    return `${val % 1 < 0.01 ? Math.round(val) : val.toFixed(2)} GB`;
   }
-  return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  if (bytes >= MB) {
+    return `${Math.round(bytes / MB)} MB`;
+  }
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }

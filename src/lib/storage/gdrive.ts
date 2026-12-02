@@ -487,4 +487,25 @@ export class GoogleDriveStorageProvider implements StorageProvider {
     );
     return { upstream, info };
   }
+
+  async getStorageQuota(): Promise<{ usedBytes: number; limitBytes: number }> {
+    const token = await this.getAccessToken();
+    const res = await fetch(
+      "https://www.googleapis.com/drive/v3/about?fields=storageQuota",
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!res.ok) {
+      throw new Error(`Google Drive quota check failed (${res.status})`);
+    }
+    const data = (await res.json()) as {
+      storageQuota?: { usage?: string; limit?: string };
+    };
+    const usedBytes = Number(data.storageQuota?.usage ?? 0);
+    const limitBytes = Number(data.storageQuota?.limit ?? 1024 ** 4);
+    return {
+      usedBytes: Number.isFinite(usedBytes) ? usedBytes : 0,
+      limitBytes:
+        Number.isFinite(limitBytes) && limitBytes > 0 ? limitBytes : 1024 ** 4,
+    };
+  }
 }

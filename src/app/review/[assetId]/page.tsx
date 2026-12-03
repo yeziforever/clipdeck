@@ -209,11 +209,11 @@ export default function ReviewAssetPage() {
         </p>
         <button
           type="button"
-          onClick={() => router.push(`/projects/${MOCK_PROJECT.id}`)}
+          onClick={() => router.push("/")}
           className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-cta px-3 py-1.5 text-xs font-semibold text-cta-ink hover:bg-cta-hover"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Project
+          Back to Studio
         </button>
       </main>
     );

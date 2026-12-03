@@ -1,15 +1,24 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
 import { BRAND } from "@/lib/brand";
 import { ClipDeckLogo } from "@/components/shell/ClipDeckLogo";
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const searchParams = useSearchParams();
+  const [mode, setMode] = useState<"signin" | "signup">(
+    searchParams.get("mode") === "signup" ? "signup" : "signin"
+  );
+
+  useEffect(() => {
+    if (searchParams.get("mode") === "signup") {
+      setMode("signup");
+    }
+  }, [searchParams]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -227,13 +236,28 @@ export default function LoginPage() {
         <div className="mt-4 border-t border-border-subtle pt-3 text-center">
           <button
             type="button"
-            onClick={() => router.push("/projects/mythos-feedback")}
-            className="cursor-pointer text-xs text-text-secondary transition-colors hover:text-accent"
+            onClick={() => router.push("/?home=1")}
+            className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-text-secondary transition-colors hover:text-text-primary"
           >
-            Preview Demo Deck (no account needed) →
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to Home
           </button>
         </div>
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-canvas">
+          <Loader2 className="h-5 w-5 animate-spin text-accent" />
+        </main>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }

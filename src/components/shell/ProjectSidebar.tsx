@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   List,
   ListFilter,
+  Pencil,
   Plus,
   Trash2,
   Users,
@@ -37,6 +38,8 @@ interface ProjectSidebarProps {
   currentWorkspaceId?: string | null;
   onSelectProject?: (projectId: string) => void;
   onCreateProject?: () => void;
+  onRenameProject?: () => void;
+  onDeleteProject?: () => void;
   onSelectWorkspace?: (workspaceId: string) => void;
   onOpenTeamModal?: () => void;
   onSelectFolder: (folderId: string | null) => void;
@@ -63,6 +66,8 @@ export function ProjectSidebar({
   currentWorkspaceId = null,
   onSelectProject,
   onCreateProject,
+  onRenameProject,
+  onDeleteProject,
   onSelectWorkspace,
   onOpenTeamModal,
   onSelectFolder,
@@ -180,6 +185,30 @@ export function ProjectSidebar({
                   <FolderPlus className="h-3.5 w-3.5 text-accent" />
                   New Project
                 </DropdownMenu.Item>
+              ) : null}
+
+              {onRenameProject || (onDeleteProject && projects.length > 1) ? (
+                <>
+                  <DropdownMenu.Separator className="my-1.5 h-px bg-border-subtle" />
+                  {onRenameProject ? (
+                    <DropdownMenu.Item
+                      onSelect={onRenameProject}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                    >
+                      <Pencil className="h-3.5 w-3.5 text-text-secondary" />
+                      Rename Current Project
+                    </DropdownMenu.Item>
+                  ) : null}
+                  {onDeleteProject && projects.length > 1 ? (
+                    <DropdownMenu.Item
+                      onSelect={onDeleteProject}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-danger-fg outline-none hover:bg-danger-bg"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Delete Current Project
+                    </DropdownMenu.Item>
+                  ) : null}
+                </>
               ) : null}
 
               {workspaces.length > 1 && onSelectWorkspace ? (

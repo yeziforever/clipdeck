@@ -256,6 +256,7 @@ export default function ProjectPage() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [renameProjectOpen, setRenameProjectOpen] = useState(false);
   const [renameTargetAsset, setRenameTargetAsset] = useState<MockAsset | null>(
     null
   );
@@ -1235,6 +1236,33 @@ export default function ProjectPage() {
             }
           }}
           onCreateProject={() => void handleCreateProject()}
+          onRenameProject={
+            isLiveUuid && workspaceId ? () => setRenameProjectOpen(true) : undefined
+          }
+          onDeleteProject={
+            isLiveUuid && workspaceId && projectsList.length > 1
+              ? async () => {
+                  const res = await fetch(
+                    `/api/projects/${encodeURIComponent(projectId)}?workspaceId=${encodeURIComponent(workspaceId)}`,
+                    { method: "DELETE" }
+                  );
+                  if (!res.ok) return;
+                  const data = (await res.json()) as {
+                    fallbackProjectId?: string | null;
+                  };
+                  setProjectsList((prev) =>
+                    prev.filter((p) => p.id !== projectId)
+                  );
+                  if (data.fallbackProjectId) {
+                    router.push(
+                      `/projects/${data.fallbackProjectId}?workspaceId=${workspaceId}`
+                    );
+                  } else {
+                    router.push("/");
+                  }
+                }
+              : undefined
+          }
           onSelectWorkspace={async (nextWsId) => {
             if (nextWsId === workspaceId) return;
             const res = await fetch(
@@ -1447,6 +1475,32 @@ export default function ProjectPage() {
         placeholder="e.g. Q4 Brand Campaign"
         confirmLabel="Create Project"
         onConfirm={(name) => void handleConfirmCreateProject(name)}
+      />
+
+      <PromptDialog
+        open={renameProjectOpen}
+        onOpenChange={setRenameProjectOpen}
+        title="Rename Project"
+        placeholder="Enter project name"
+        initialValue={project.name}
+        confirmLabel="Save Name"
+        onConfirm={async (nextName) => {
+          const trimmed = nextName.trim();
+          if (!trimmed || !isLiveUuid || !workspaceId) return;
+          const res = await fetch(
+            `/api/projects/${encodeURIComponent(projectId)}`,
+            {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ workspaceId, name: trimmed }),
+            }
+          );
+          if (!res.ok) return;
+          setProject((prev) => ({ ...prev, name: trimmed }));
+          setProjectsList((prev) =>
+            prev.map((p) => (p.id === projectId ? { ...p, name: trimmed } : p))
+          );
+        }}
       />
 
       <PromptDialog

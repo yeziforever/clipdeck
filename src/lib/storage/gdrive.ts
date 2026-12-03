@@ -90,10 +90,7 @@ export class GoogleDriveStorageProvider implements StorageProvider {
     this.clientSecret = clientSecret;
     this.refreshToken = refreshToken;
     this.folderId = config?.folderId ?? process.env.GDRIVE_FOLDER_ID ?? null;
-    this.baseUrl =
-      config?.baseUrl ??
-      process.env.NEXT_PUBLIC_APP_URL ??
-      "http://localhost:3000";
+    this.baseUrl = (config?.baseUrl ?? "").replace(/\/+$/, "");
     this.signingSecret =
       config?.signingSecret ??
       process.env.SHARE_SESSION_SECRET ??

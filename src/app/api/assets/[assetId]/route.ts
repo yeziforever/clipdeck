@@ -1,9 +1,10 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { assets, assetVersions } from "@/db/schema";
+import { assets, assetVersions, comments } from "@/db/schema";
 import { withWorkspace } from "@/db/scope";
+import { verifyHmacPayload } from "@/lib/security/crypto";
 import { getServerSession } from "@/lib/auth";
 import {
   AuthorizationError,
@@ -248,13 +249,38 @@ export async function DELETE(
         );
 
       const keys: string[] = [];
+      const versionIds: string[] = [];
       let reclaimBytes = 0;
       for (const v of versions) {
+        versionIds.push(v.id);
         if (v.storageKey) keys.push(v.storageKey);
         if (v.proxyKey) keys.push(v.proxyKey);
         if (v.posterKey) keys.push(v.posterKey);
         if (v.spriteKey) keys.push(v.spriteKey);
         reclaimBytes += v.sizeBytes ?? 0;
+      }
+
+      // Also collect any photo/PDF attachment keys embedded in comments on this asset
+      if (versionIds.length > 0) {
+        const assetComments = await db
+          .select({ body: comments.body })
+          .from(comments)
+          .where(inArray(comments.assetVersionId, versionIds));
+        const secret =
+          process.env.SHARE_SESSION_SECRET ?? "dev-local-storage-signing-secret";
+        const tokenRe = /[?&]token=([A-Za-z0-9._%-]+)/g;
+        for (const c of assetComments) {
+          for (const match of c.body.matchAll(tokenRe)) {
+            const rawToken = decodeURIComponent(match[1] ?? "");
+            const payload = verifyHmacPayload<{ key?: string }>(
+              rawToken,
+              secret
+            );
+            if (payload?.key && payload.key.startsWith("attachments/")) {
+              keys.push(payload.key);
+            }
+          }
+        }
       }
 
       if (keys.length > 0) {

@@ -88,22 +88,43 @@ export default function GuestSharePage() {
             .filter((a) => Boolean(a.activeVersionId))
             .map(async (item) => {
               const verId = item.activeVersionId!;
-              const signRes = await fetch("/api/media/sign", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ assetVersionId: verId, kind: "video" }),
-              });
-              const signed = signRes.ok
-                ? ((await signRes.json()) as { url: string })
+              const [videoSignRes, posterSignRes, spriteSignRes, cRes] =
+                await Promise.all([
+                  fetch("/api/media/sign", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ assetVersionId: verId, kind: "video" }),
+                  }),
+                  fetch("/api/media/sign", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ assetVersionId: verId, kind: "poster" }),
+                  }),
+                  fetch("/api/media/sign", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ assetVersionId: verId, kind: "sprite" }),
+                  }),
+                  fetch(`/api/versions/${verId}/comments`),
+                ]);
+
+              const signedVideo = videoSignRes.ok
+                ? ((await videoSignRes.json()) as { url: string })
+                : { url: "" };
+              const signedPoster = posterSignRes.ok
+                ? ((await posterSignRes.json()) as { url: string })
+                : { url: "" };
+              const signedSprite = spriteSignRes.ok
+                ? ((await spriteSignRes.json()) as { url: string })
                 : { url: "" };
 
-              const cRes = await fetch(`/api/versions/${verId}/comments`);
               const cData = cRes.ok
                 ? ((await cRes.json()) as {
                     comments: Array<{
                       id: string;
                       assetVersionId: string;
                       parentId: string | null;
+                      authorName?: string | null;
                       guestName: string | null;
                       timecodeMs: number | null;
                       frameNumber: number | null;
@@ -115,23 +136,32 @@ export default function GuestSharePage() {
                   })
                 : { comments: [] };
 
-              const mappedComments: MockComment[] = cData.comments.map((c) => ({
-                id: c.id,
-                assetVersionId: c.assetVersionId,
-                parentId: c.parentId,
-                authorName: c.guestName ?? "Editor",
-                authorInitials: (c.guestName ?? "ED").slice(0, 2).toUpperCase(),
-                isGuest: Boolean(c.guestName),
-                timecodeMs: c.timecodeMs,
-                frameNumber: c.frameNumber,
-                body: c.body,
-                annotationJson: c.annotationJson,
-                isResolved: c.isResolved,
-                createdAt: new Date(c.createdAt).toLocaleTimeString([], {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                }),
-              }));
+              const mappedComments: MockComment[] = cData.comments.map((c) => {
+                const displayAuthor = c.authorName ?? c.guestName ?? "Guest";
+                const initials = displayAuthor
+                  .split(/\s+/)
+                  .map((p) => p[0] ?? "")
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase();
+                return {
+                  id: c.id,
+                  assetVersionId: c.assetVersionId,
+                  parentId: c.parentId,
+                  authorName: displayAuthor,
+                  authorInitials: initials || "GU",
+                  isGuest: Boolean(c.guestName && !c.authorName),
+                  timecodeMs: c.timecodeMs,
+                  frameNumber: c.frameNumber,
+                  body: c.body,
+                  annotationJson: c.annotationJson,
+                  isResolved: c.isResolved,
+                  createdAt: new Date(c.createdAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+                };
+              });
 
               setLiveCommentsByVersion((prev) => ({
                 ...prev,
@@ -152,9 +182,9 @@ export default function GuestSharePage() {
                   {
                     id: verId,
                     versionNumber: 1,
-                    videoUrl: signed.url,
-                    posterUrl: "",
-                    spriteUrl: "",
+                    videoUrl: signedVideo.url,
+                    posterUrl: signedPoster.url,
+                    spriteUrl: signedSprite.url,
                     sizeBytes: 0,
                     durationMs: 0,
                     fpsNum: 30,
@@ -252,11 +282,10 @@ export default function GuestSharePage() {
           </h1>
           <input
             type="text"
-            required
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
-            placeholder="Your Name"
-            aria-label="Your Name"
+            placeholder="Your Name (optional)"
+            aria-label="Your Name (optional)"
             className="h-9 w-full rounded-md border border-border-subtle bg-surface px-3 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
           <input

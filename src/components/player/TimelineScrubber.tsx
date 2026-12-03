@@ -23,9 +23,16 @@ interface TimelineScrubberProps {
   loopOutSec?: number | null;
   waveformPeaks?: number[];
   showWaveform?: boolean;
+  spriteUrl?: string | null;
+  videoUrl?: string | null;
+  videoWidth?: number;
+  videoHeight?: number;
   onSeek: (timeSec: number) => void;
   onSelectComment: (comment: MockComment) => void;
 }
+
+const SPRITE_COLS = 10;
+const DEFAULT_SPRITE_ROWS = 6;
 
 export function TimelineScrubber({
   currentTimeSec,
@@ -41,10 +48,19 @@ export function TimelineScrubber({
   loopOutSec = null,
   waveformPeaks = [],
   showWaveform = false,
+  spriteUrl = null,
+  videoUrl = null,
+  videoWidth = 16,
+  videoHeight = 9,
   onSeek,
   onSelectComment,
 }: TimelineScrubberProps) {
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+  const [scrubHoverPct, setScrubHoverPct] = useState<number | null>(null);
+  const [spriteReady, setSpriteReady] = useState(false);
+  const [spriteRows, setSpriteRows] = useState(DEFAULT_SPRITE_ROWS);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const lastPreviewSeekRef = useRef(0);
   const closeTimerRef = useRef<number | null>(null);
 
   const cancelClose = () => {
@@ -70,6 +86,36 @@ export function TimelineScrubber({
   useEffect(() => {
     return () => cancelClose();
   }, []);
+
+  // Preload sprite sheet dimensions on first hover so 10×N tiles align 1:1
+  useEffect(() => {
+    if (!spriteUrl) {
+      setSpriteReady(false);
+      return;
+    }
+    let cancelled = false;
+    const img = new window.Image();
+    img.onload = () => {
+      if (cancelled) return;
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        const aspect = (videoWidth || 16) / (videoHeight || 9);
+        const inferredRows = Math.round(
+          (img.naturalHeight / img.naturalWidth) * SPRITE_COLS * aspect
+        );
+        if (inferredRows >= 1 && inferredRows <= 12) {
+          setSpriteRows(inferredRows);
+        }
+      }
+      setSpriteReady(true);
+    };
+    img.onerror = () => {
+      if (!cancelled) setSpriteReady(false);
+    };
+    img.src = spriteUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [spriteUrl, videoWidth, videoHeight]);
 
   const safeDuration = durationSec > 0 ? durationSec : 1;
   const progressPct = Math.min(
@@ -115,8 +161,106 @@ export function TimelineScrubber({
     onSeek(frac * safeDuration);
   };
 
+  const handleTrackMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const frac = Math.min(
+      1,
+      Math.max(0, (e.clientX - rect.left) / rect.width)
+    );
+    setScrubHoverPct(frac * 100);
+
+    // Fallback live-video scrub preview when sprite sheet isn't generated yet
+    if (!spriteReady && videoUrl) {
+      const vid = previewVideoRef.current;
+      const now = performance.now();
+      if (vid && now - lastPreviewSeekRef.current >= 80) {
+        const target = Math.min(
+          Math.max(0, safeDuration - 0.05),
+          frac * safeDuration
+        );
+        lastPreviewSeekRef.current = now;
+        try {
+          vid.currentTime = target;
+        } catch {
+          // Ignore seek before metadata
+        }
+      }
+    }
+  };
+
+  const isPortrait = (videoHeight || 9) > (videoWidth || 16);
+  const previewW = isPortrait ? 92 : 168;
+  const previewH = isPortrait
+    ? Math.round((previewW * (videoHeight || 16)) / (videoWidth || 9))
+    : Math.round((previewW * (videoHeight || 9)) / (videoWidth || 16));
+  const clampedPreviewH = Math.min(176, Math.max(72, previewH));
+
+  const hoverTimeSec =
+    scrubHoverPct !== null ? (scrubHoverPct / 100) * safeDuration : 0;
+  const totalSpriteFrames = SPRITE_COLS * spriteRows;
+  const hoverFrameIdx =
+    scrubHoverPct !== null
+      ? Math.min(
+          totalSpriteFrames - 1,
+          Math.max(0, Math.floor((scrubHoverPct / 100) * totalSpriteFrames))
+        )
+      : 0;
+  const spriteCol = hoverFrameIdx % SPRITE_COLS;
+  const spriteRow = Math.floor(hoverFrameIdx / SPRITE_COLS);
+  const spriteBgX = `${(spriteCol / (SPRITE_COLS - 1)) * 100}%`;
+  const spriteBgY =
+    spriteRows > 1 ? `${(spriteRow / (spriteRows - 1)) * 100}%` : "0%";
+
   return (
     <div className="relative px-3 pt-1">
+      {/* Frame.io / YouTube Style Floating Hover Thumbnail + Timecode Preview */}
+      {scrubHoverPct !== null && !hoveredComment ? (
+        <div
+          aria-hidden="true"
+          style={{
+            left: `clamp(${Math.ceil(previewW / 2) + 12}px, ${scrubHoverPct}%, calc(100% - ${Math.ceil(previewW / 2) + 12}px))`,
+          }}
+          className="pointer-events-none absolute bottom-full z-30 mb-2.5 flex -translate-x-1/2 flex-col items-center gap-1.5"
+        >
+          {(spriteReady && spriteUrl) || videoUrl ? (
+            <div
+              style={{ width: previewW, height: clampedPreviewH }}
+              className="overflow-hidden rounded-lg border border-border-strong bg-canvas shadow-2xl shadow-black/75"
+            >
+              {spriteReady && spriteUrl ? (
+                <div
+                  className="h-full w-full"
+                  style={{
+                    backgroundImage: `url(${spriteUrl})`,
+                    backgroundSize: `${SPRITE_COLS * 100}% ${spriteRows * 100}%`,
+                    backgroundPosition: `${spriteBgX} ${spriteBgY}`,
+                    backgroundRepeat: "no-repeat",
+                  }}
+                />
+              ) : videoUrl ? (
+                <video
+                  ref={previewVideoRef}
+                  src={videoUrl}
+                  preload="metadata"
+                  muted
+                  playsInline
+                  className="h-full w-full object-contain"
+                />
+              ) : null}
+            </div>
+          ) : null}
+          <span className="rounded-md bg-canvas/95 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-text-primary shadow-lg ring-1 ring-border-strong">
+            {formatTimeDisplay({
+              timeSec: hoverTimeSec,
+              fps,
+              dropFrame,
+              isVfr,
+              mode: displayMode,
+            })}
+          </span>
+        </div>
+      ) : null}
       {/* Clickable Hover Comment Preview Card Popover (Frame.io 1:1) */}
       {showPins && hoveredComment ? (
         <button
@@ -176,6 +320,8 @@ export function TimelineScrubber({
         aria-valuemax={Math.round(safeDuration * 1000)}
         aria-valuenow={Math.round(currentTimeSec * 1000)}
         onClick={handleBarInteraction}
+        onMouseMove={handleTrackMouseMove}
+        onMouseLeave={() => setScrubHoverPct(null)}
         onKeyDown={(e) => {
           if (e.key === "ArrowRight")
             onSeek(Math.min(safeDuration, currentTimeSec + 0.1));
@@ -221,11 +367,18 @@ export function TimelineScrubber({
         ) : null}
 
         {/* Flush Thin Progress Track */}
-        <div className="h-[3px] w-full overflow-hidden rounded-full bg-border-strong/60 transition-[height] duration-150 group-hover:h-1.5">
+        <div className="relative h-[3px] w-full overflow-hidden rounded-full bg-border-strong/60 transition-[height] duration-150 group-hover:h-1.5">
           <div
             className="progress-gradient h-full transition-[width] duration-75"
             style={{ width: `${progressPct}%` }}
           />
+          {scrubHoverPct !== null ? (
+            <div
+              aria-hidden="true"
+              style={{ left: `${scrubHoverPct}%` }}
+              className="pointer-events-none absolute inset-y-0 w-[2px] -translate-x-1/2 bg-text-primary/85"
+            />
+          ) : null}
         </div>
 
         {/* Playhead Dot */}

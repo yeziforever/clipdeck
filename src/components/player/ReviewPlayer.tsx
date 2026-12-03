@@ -981,6 +981,10 @@ export function ReviewPlayer({
               loopOutSec={loopOutSec}
               waveformPeaks={waveformPeaks}
               showWaveform={showWaveform}
+              spriteUrl={version.spriteUrl || null}
+              videoUrl={activeVideoSrc || null}
+              videoWidth={videoDims.width || version.width}
+              videoHeight={videoDims.height || version.height}
               onSeek={handleSeek}
               onSelectComment={handleSelectComment}
             />

@@ -2,22 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Cloud,
-  Film,
-  Layers,
-  Lock,
-  MessageSquarePlus,
-  Paperclip,
-  PenTool,
-  Play,
-  Share2,
-  Sparkles,
-  Upload,
-  Zap,
-} from "lucide-react";
+import { ArrowUpRight, Check, Lock, Paperclip, Play } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { ClipDeckLogo } from "@/components/shell/ClipDeckLogo";
 
@@ -25,175 +10,131 @@ interface LandingHomeProps {
   studioHref?: string | null;
 }
 
-const PREVIEW_PINS = [
+const TIMELINE_BEATS = [
   {
-    id: "pin-1",
-    pct: 22,
-    tc: "00:00:04:12",
+    id: "b1",
+    frame: "00:00:03:18",
+    pct: 14,
+    shot: "SC01 · WIDE ESTABLISHING",
+    ratio: "9:16",
+    author: "Aarav",
     initials: "AM",
-    author: "Aarav M.",
-    time: "2m ago",
-    body: "Tighten the cut by 6 frames right before the beat drop.",
-    attachment: "pacing-ref.png",
-    resolved: false,
+    note: "Cut 6 frames earlier on the door slam.",
+    attachment: "cut-ref.png",
+    status: "revisions" as const,
   },
   {
-    id: "pin-2",
-    pct: 54,
-    tc: "00:00:14:08",
+    id: "b2",
+    frame: "00:00:11:04",
+    pct: 46,
+    shot: "SC04 · CLOSE-UP GRADE",
+    ratio: "9:16",
+    author: "Kira",
     initials: "KR",
-    author: "Kira R.",
-    time: "14m ago",
-    body: "Lift shadows on the subject's jacket + warm highlights slightly.",
+    note: "Warm up skin tones +3 and pull back highlights on the window.",
     attachment: null,
-    resolved: false,
+    status: "needs_review" as const,
   },
   {
-    id: "pin-3",
-    pct: 81,
-    tc: "00:00:26:02",
+    id: "b3",
+    frame: "00:00:22:19",
+    pct: 79,
+    shot: "SC09 · TITLE LOCKUP",
+    ratio: "16:9",
+    author: "Devon",
     initials: "DL",
-    author: "Devon L.",
-    time: "1h ago",
-    body: "End card typography looks super sharp — approved!",
+    note: "Kerning and safe-zone margin look locked. Good to export.",
     attachment: null,
-    resolved: true,
+    status: "approved" as const,
   },
+];
+
+const KEYCAPS = [
+  { key: "J", label: "Reverse" },
+  { key: "K", label: "Pause" },
+  { key: "L", label: "Forward" },
+  { key: ",", label: "-1 Frame" },
+  { key: ".", label: "+1 Frame" },
+  { key: "C", label: "Pin Note" },
 ] as const;
 
-const FEATURES = [
-  {
-    icon: PenTool,
-    title: "Frame-Accurate Annotations",
-    desc: "Step frame-by-frame with J/K/L transport and draw freehand, arrows, or boxes directly onto any video frame.",
-  },
-  {
-    icon: Zap,
-    title: "720p Faststart Proxies & Sprites",
-    desc: "Automatic faststart proxies and 60-frame WebP hover-scrubbing for instant playback while keeping full originals.",
-  },
-  {
-    icon: Paperclip,
-    title: "Timecoded Comments & References",
-    desc: "Pin feedback to exact timecodes and attach up to 5 MB visual references or PDF scripts with inline preview.",
-  },
-  {
-    icon: Lock,
-    title: "Password-Protected Share Links",
-    desc: "Send clients a distraction-free review room with optional passwords, expiry dates, and download controls.",
-  },
-  {
-    icon: Layers,
-    title: "Version Stacking & Status Flow",
-    desc: "Track Needs Review, In Progress, Revisions, and Approved across v1/v2 cuts without losing comment history.",
-  },
-  {
-    icon: Cloud,
-    title: "Your Storage, Full Ownership",
-    desc: "Backed directly by your own 1 TB Google Drive or S3/R2 bucket with instant cloud cleanup on permanent delete.",
-  },
-] as const;
-
-const WORKFLOW_STEPS = [
-  {
-    step: "01",
-    icon: Upload,
-    title: "Upload Any Cut",
-    desc: "Drop 9:16 Reels or 16:9 Masters. ClipDeck streams multipart chunks straight to your storage and builds faststart proxies in the background.",
-  },
-  {
-    step: "02",
-    icon: MessageSquarePlus,
-    title: "Annotate Frame-by-Frame",
-    desc: "Click anywhere on the timeline to pin timecoded notes, sketch visual callouts, or attach reference images and PDFs.",
-  },
-  {
-    step: "03",
-    icon: Share2,
-    title: "Share & Get Approval",
-    desc: "Generate a clean review link in one click. Clients watch, leave notes with zero sign-up friction, and sign off fast.",
-  },
+const FILMSTRIP_FRAMES = [
+  { tc: "00:02", tag: "INT. KITCHEN", tone: "from-surface via-surface-hover to-media" },
+  { tc: "00:06", tag: "CU · HANDS", tone: "from-media via-surface to-surface-hover" },
+  { tc: "00:10", tag: "OTS · DIALOGUE", tone: "from-surface-hover via-media to-surface" },
+  { tc: "00:14", tag: "GRADE PASS", tone: "from-surface via-media to-surface-hover" },
+  { tc: "00:18", tag: "TRACKING", tone: "from-media via-surface-hover to-surface" },
+  { tc: "00:22", tag: "END CARD", tone: "from-surface via-surface-hover to-canvas" },
 ] as const;
 
 export function LandingHome({ studioHref = null }: LandingHomeProps) {
   const router = useRouter();
-  const [activePinId, setActivePinId] = useState<string>(PREVIEW_PINS[1].id);
-  const activePin =
-    PREVIEW_PINS.find((p) => p.id === activePinId) ?? PREVIEW_PINS[1];
+  const [scrubPct, setScrubPct] = useState(46);
+  const [activeBeatId, setActiveBeatId] = useState<string>("b2");
+  const [activeKey, setActiveKey] = useState<string>("K");
+  const [hoveredStripIdx, setHoveredStripIdx] = useState<number>(3);
 
-  const scrollToSection = (id: string) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-  };
+  const activeBeat =
+    TIMELINE_BEATS.find((b) => b.id === activeBeatId) ?? TIMELINE_BEATS[1]!;
+
+  // Convert scrubPct (0..100) into a live 24fps SMPTE timecode (00:00:00:00 .. 00:00:29:23)
+  const totalFrames = Math.round((scrubPct / 100) * (30 * 24 - 1));
+  const secs = Math.floor(totalFrames / 24);
+  const frames = totalFrames % 24;
+  const liveTimecode = `00:00:${String(secs).padStart(2, "0")}:${String(
+    frames
+  ).padStart(2, "0")}`;
+
+  const primaryHref = studioHref ?? "/login?mode=signup";
 
   return (
     <div className="min-h-screen bg-canvas text-text-primary selection:bg-accent-soft selection:text-text-primary">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-40 border-b border-border-subtle bg-canvas/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="flex cursor-pointer items-center gap-2.5 text-text-primary transition-opacity hover:opacity-90"
-          >
-            <ClipDeckLogo />
-            <span className="text-[15px] font-bold tracking-tight">
-              {BRAND.name}
+      {/* Broadcast Top Bar — Hairline, asymmetric, utilitarian */}
+      <header className="sticky top-0 z-40 border-b border-border-subtle bg-canvas/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-[1360px] items-center justify-between px-5 sm:px-8">
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className="flex cursor-pointer items-center gap-2.5 text-text-primary"
+            >
+              <ClipDeckLogo />
+              <span className="text-sm font-bold tracking-tight">
+                {BRAND.name}
+              </span>
+            </button>
+            <span className="hidden h-3.5 w-px bg-border-strong sm:block" />
+            <span className="hidden text-[11px] font-medium tabular-nums tracking-wide text-text-muted sm:block">
+              VIDEO REVIEW STUDIO · 24/30/60 FPS
             </span>
-          </button>
+          </div>
 
-          <nav
-            aria-label="Primary navigation"
-            className="hidden items-center gap-7 text-xs font-medium text-text-secondary md:flex"
-          >
-            <button
-              type="button"
-              onClick={() => scrollToSection("features")}
-              className="cursor-pointer transition-colors hover:text-text-primary"
-            >
-              Features
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("workflow")}
-              className="cursor-pointer transition-colors hover:text-text-primary"
-            >
-              Workflow
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("preview")}
-              className="cursor-pointer transition-colors hover:text-text-primary"
-            >
-              Studio Preview
-            </button>
-          </nav>
-
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {studioHref ? (
               <button
                 type="button"
                 onClick={() => router.push(studioHref)}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-cta px-4 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-cta px-3.5 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
               >
                 Open Studio
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowUpRight className="h-3.5 w-3.5" />
               </button>
             ) : (
               <>
                 <button
                   type="button"
                   onClick={() => router.push("/login")}
-                  className="h-9 cursor-pointer rounded-lg px-3.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+                  className="h-8 cursor-pointer rounded-md px-3 text-xs font-medium text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
                 >
                   Sign In
                 </button>
                 <button
                   type="button"
                   onClick={() => router.push("/login?mode=signup")}
-                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-cta px-4 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-cta px-3.5 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
                 >
-                  Get Started
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  Create Workspace
+                  <ArrowUpRight className="h-3.5 w-3.5" />
                 </button>
               </>
             )}
@@ -201,379 +142,391 @@ export function LandingHome({ studioHref = null }: LandingHomeProps) {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden px-6 pb-20 pt-20 sm:pt-24">
-        {/* Subtle Argon Ambient Glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[760px] -translate-x-1/2 rounded-full opacity-25 blur-3xl"
-          style={{
-            background:
-              "radial-gradient(circle at 50% 30%, var(--accent), var(--cta) 45%, transparent 72%)",
-          }}
-        />
-
-        <div className="relative mx-auto max-w-4xl text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border-strong bg-surface/80 px-3.5 py-1 text-[11px] font-medium text-text-secondary backdrop-blur-xs">
-            <Sparkles className="h-3.5 w-3.5 text-accent" />
-            <span>Frame-Accurate Cloud Video Review Studio</span>
-          </div>
-
-          <h1 className="mx-auto max-w-3xl text-4xl font-bold tracking-tight text-text-primary sm:text-6xl sm:leading-[1.08]">
-            Review video at frame speed.{" "}
-            <span className="text-accent">Built for editors &amp; clients.</span>
-          </h1>
-
-          <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-text-secondary sm:text-base">
-            Upload 9:16 Reels or 16:9 Masters, draw directly on any frame,
-            collect timecoded feedback with photo &amp; PDF attachments, and
-            share password-protected review rooms — powered by your own cloud
-            storage.
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() =>
-                router.push(studioHref ?? "/login?mode=signup")
-              }
-              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg bg-cta px-6 text-sm font-semibold text-cta-ink shadow-lg shadow-black/40 transition-colors hover:bg-cta-hover"
-            >
-              {studioHref ? "Open Your Studio" : "Start Reviewing Free"}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-            {!studioHref ? (
-              <button
-                type="button"
-                onClick={() => router.push("/login")}
-                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-border-strong bg-surface px-6 text-sm font-medium text-text-primary transition-colors hover:bg-surface-hover"
-              >
-                Sign In to Workspace
-              </button>
-            ) : null}
-          </div>
-
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-text-muted">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-accent" />
-              720p faststart proxies
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-accent" />
-              60-frame WebP scrubbing
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-accent" />
-              Zero client sign-up required
-            </span>
-          </div>
-        </div>
-
-        {/* Interactive ClipDeck Studio Preview Mockup */}
-        <div id="preview" className="relative mx-auto mt-14 max-w-5xl">
-          <div className="overflow-hidden rounded-2xl border border-border-strong bg-sidebar shadow-2xl shadow-black/70">
-            {/* Mock Player Top Bar */}
-            <div className="flex h-11 items-center justify-between border-b border-border-subtle bg-sidebar px-4">
-              <div className="flex items-center gap-2.5">
-                <Film className="h-4 w-4 text-accent" />
-                <span className="text-xs font-semibold text-text-primary">
-                  EP04_Final_Grade.mp4
-                </span>
-                <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-text-secondary">
-                  v2
-                </span>
-                <span className="hidden rounded-full bg-status-review-bg px-2 py-0.5 text-[10px] font-semibold text-status-review-fg sm:inline">
-                  Needs Review
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="rounded bg-surface px-2 py-0.5 text-[11px] font-medium tabular-nums text-text-secondary">
-                  {activePin.tc} · 24 fps
-                </span>
-                <span className="rounded-md bg-cta px-2.5 py-1 text-[11px] font-semibold text-cta-ink">
-                  Share
-                </span>
-              </div>
+      <main className="mx-auto max-w-[1360px] px-5 sm:px-8">
+        {/* Asymmetric Editorial Hero + Live Scrubbable Monitor */}
+        <section className="grid grid-cols-1 gap-10 border-b border-border-subtle py-14 lg:grid-cols-12 lg:items-end lg:py-20">
+          {/* Left: Stark, Left-Aligned Editorial Typography */}
+          <div className="lg:col-span-6">
+            <div className="mb-5 flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.14em] text-text-muted">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent" />
+              <span>Post-Production Review Deck</span>
             </div>
 
-            {/* Mock Player Stage + Comment Sidebar */}
-            <div className="grid grid-cols-1 lg:grid-cols-12">
-              {/* Video Canvas + Scrubber */}
-              <div className="flex flex-col justify-between bg-media p-5 lg:col-span-8">
-                <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl border border-border-subtle bg-canvas">
-                  {/* Subtle studio stage gradient */}
+            <h1 className="text-[42px] font-bold leading-[1.02] tracking-[-0.035em] text-text-primary sm:text-[62px]">
+              Notes pinned to the exact frame.
+            </h1>
+
+            <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-text-secondary">
+              ClipDeck is a fast, private review room for editors and their
+              clients. Upload raw cuts straight to your own 1 TB Drive, scrub
+              instantly over 720p faststart proxies, sketch on frames, and get
+              clean sign-off without per-seat subscriptions.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => router.push(primaryHref)}
+                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-md bg-cta px-5 text-sm font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
+              >
+                {studioHref ? "Enter Workspace" : "Open Your Deck"}
+                <ArrowUpRight className="h-4 w-4" />
+              </button>
+              {!studioHref ? (
+                <button
+                  type="button"
+                  onClick={() => router.push("/login")}
+                  className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-transparent px-5 text-sm font-medium text-text-primary transition-colors hover:bg-surface"
+                >
+                  Sign In
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Right: Live Scrubbable Broadcast Monitor */}
+          <div className="lg:col-span-6">
+            <div className="overflow-hidden rounded-xl border border-border-strong bg-sidebar">
+              {/* Monitor Header Bar */}
+              <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2.5 text-[11px]">
+                <div className="flex items-center gap-2 text-text-secondary">
+                  <span className="font-semibold text-text-primary">
+                    {activeBeat.shot}
+                  </span>
+                  <span className="rounded bg-surface px-1.5 py-0.5 tabular-nums text-[10px] text-text-muted">
+                    {activeBeat.ratio}
+                  </span>
+                </div>
+                <span className="font-semibold tabular-nums text-accent">
+                  {liveTimecode}
+                </span>
+              </div>
+
+              {/* Interactive Monitor Canvas — Hovering scrubs live SMPTE timecode */}
+              <div
+                onMouseMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  if (rect.width <= 0) return;
+                  const pct = Math.max(
+                    0,
+                    Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)
+                  );
+                  setScrubPct(pct);
+                }}
+                className="relative flex aspect-[16/10] w-full cursor-ew-resize items-center justify-center overflow-hidden bg-media"
+              >
+                {/* Safe-zone broadcast hairlines */}
+                <div className="pointer-events-none absolute inset-6 border border-border-subtle/50" />
+                <div className="pointer-events-none absolute inset-11 border border-dashed border-border-subtle/35" />
+
+                {/* 9:16 Vertical Cut Frame */}
+                <div className="relative flex h-[78%] aspect-[9/16] flex-col items-center justify-center overflow-hidden rounded-md border border-border-strong bg-canvas">
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 opacity-35"
+                    className="absolute inset-0 opacity-25"
                     style={{
                       background:
-                        "radial-gradient(circle at 60% 38%, var(--cta), transparent 62%)",
+                        "linear-gradient(155deg, var(--cta) 0%, transparent 55%, var(--accent) 100%)",
                     }}
                   />
-                  {/* Rule of thirds guide */}
+                  {/* Live hand-drawn annotation stroke */}
                   <svg
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 h-full w-full opacity-20"
-                    viewBox="0 0 300 168"
-                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                    viewBox="0 0 120 210"
                   >
-                    <line x1="100" y1="0" x2="100" y2="168" stroke="currentColor" strokeWidth="0.6" />
-                    <line x1="200" y1="0" x2="200" y2="168" stroke="currentColor" strokeWidth="0.6" />
-                    <line x1="0" y1="56" x2="300" y2="56" stroke="currentColor" strokeWidth="0.6" />
-                    <line x1="0" y1="112" x2="300" y2="112" stroke="currentColor" strokeWidth="0.6" />
+                    <path
+                      d="M 28 74 C 46 52, 88 58, 92 84 C 95 106, 52 116, 30 96 Z"
+                      fill="none"
+                      stroke="var(--accent)"
+                      strokeWidth="2.2"
+                    />
+                    <path
+                      d="M 88 118 L 68 98"
+                      stroke="var(--accent)"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
                   </svg>
-
-                  {/* Stylized 9:16 vertical clip frame with live annotation callout */}
-                  <div className="relative flex h-[84%] aspect-[9/16] items-center justify-center rounded-lg border border-border-strong bg-surface/90 shadow-xl">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-canvas/85 text-text-primary ring-1 ring-border-strong">
-                      <Play className="ml-0.5 h-5 w-5 fill-current" />
-                    </div>
-                    <svg
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 h-full w-full"
-                      viewBox="0 0 120 210"
-                    >
-                      <ellipse
-                        cx="62"
-                        cy="84"
-                        rx="34"
-                        ry="24"
-                        fill="none"
-                        stroke="var(--accent)"
-                        strokeWidth="2.2"
-                        strokeDasharray="4 3"
-                      />
-                    </svg>
-                    <span className="absolute bottom-2 right-2 rounded bg-canvas/85 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-text-secondary">
-                      9:16 · 720p Proxy
-                    </span>
+                  <div className="relative flex h-10 w-10 items-center justify-center rounded-full border border-border-strong bg-canvas/85 text-text-primary">
+                    <Play className="ml-0.5 h-4 w-4 fill-current" />
                   </div>
                 </div>
 
-                {/* Interactive Timeline with Comment Pins */}
-                <div className="mt-4">
-                  <div className="relative h-1.5 w-full rounded-full bg-surface">
-                    <div
-                      className="brand-progress-bar h-full rounded-full transition-all duration-200"
-                      style={{ width: `${activePin.pct}%` }}
-                    />
+                {/* Live Playhead Vertical Hairline */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 w-px bg-accent/70"
+                  style={{ left: `${scrubPct}%` }}
+                />
+
+                {/* Bottom-left active note overlay */}
+                <div className="pointer-events-none absolute bottom-3 left-3 max-w-[78%] rounded-lg border border-border-strong bg-canvas/90 px-3 py-2 backdrop-blur-sm">
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="font-semibold text-text-primary">
+                      {activeBeat.author}
+                    </span>
+                    <span className="tabular-nums text-accent">
+                      {activeBeat.frame}
+                    </span>
+                    {activeBeat.attachment ? (
+                      <span className="inline-flex items-center gap-1 text-text-muted">
+                        <Paperclip className="h-3 w-3" />
+                        {activeBeat.attachment}
+                      </span>
+                    ) : null}
                   </div>
-                  <div className="relative mt-2.5 h-7">
-                    {PREVIEW_PINS.map((pin) => {
-                      const isSelected = pin.id === activePin.id;
+                  <p className="mt-0.5 truncate text-xs text-text-secondary">
+                    {activeBeat.note}
+                  </p>
+                </div>
+              </div>
+
+              {/* Scrubber Ruler + Clickable Timeline Pins */}
+              <div className="border-t border-border-subtle bg-sidebar px-4 py-3">
+                <div className="relative h-1.5 w-full rounded-full bg-surface">
+                  <div
+                    className="brand-progress-bar h-full rounded-full"
+                    style={{ width: `${scrubPct}%` }}
+                  />
+                </div>
+                <div className="relative mt-2.5 flex items-center justify-between">
+                  <div className="relative h-6 flex-1">
+                    {TIMELINE_BEATS.map((beat) => {
+                      const selected = beat.id === activeBeat.id;
                       return (
                         <button
-                          key={pin.id}
+                          key={beat.id}
                           type="button"
-                          onClick={() => setActivePinId(pin.id)}
-                          style={{ left: `${pin.pct}%` }}
+                          onClick={() => {
+                            setActiveBeatId(beat.id);
+                            setScrubPct(beat.pct);
+                          }}
+                          style={{ left: `${beat.pct}%` }}
                           className={`absolute top-0 flex h-6 w-6 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full text-[10px] font-bold transition-transform ${
-                            isSelected
-                              ? "scale-110 bg-accent text-accent-ink ring-2 ring-accent/40"
-                              : "bg-cta text-cta-ink opacity-85 hover:scale-105 hover:opacity-100"
+                            selected
+                              ? "scale-110 bg-accent text-accent-ink ring-2 ring-accent/35"
+                              : "bg-surface-hover text-text-primary hover:scale-105"
                           }`}
-                          title={`${pin.author} @ ${pin.tc}`}
+                          title={`${beat.author} at ${beat.frame}`}
                         >
-                          {pin.initials}
+                          {beat.initials}
                         </button>
                       );
                     })}
                   </div>
-                </div>
-              </div>
-
-              {/* Right Mock Comments Sidebar */}
-              <div className="flex flex-col border-t border-border-subtle bg-sidebar p-4 lg:col-span-4 lg:border-l lg:border-t-0">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-text-primary">
-                    Comments ({PREVIEW_PINS.length})
+                  <span className="ml-3 text-[10px] uppercase tracking-wider text-text-muted">
+                    Move cursor to scrub
                   </span>
-                  <span className="text-[11px] text-text-muted">
-                    Click any pin
-                  </span>
-                </div>
-
-                <div className="space-y-2.5">
-                  {PREVIEW_PINS.map((pin) => {
-                    const isSelected = pin.id === activePin.id;
-                    return (
-                      <button
-                        key={pin.id}
-                        type="button"
-                        onClick={() => setActivePinId(pin.id)}
-                        className={`block w-full cursor-pointer rounded-xl border p-3 text-left transition-all ${
-                          isSelected
-                            ? "border-border-strong bg-surface-hover"
-                            : "border-transparent bg-surface/65 hover:border-border-subtle hover:bg-surface"
-                        } ${pin.resolved ? "opacity-65" : ""}`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cta text-[10px] font-bold text-cta-ink">
-                              {pin.initials}
-                            </span>
-                            <span className="text-xs font-semibold text-text-primary">
-                              {pin.author}
-                            </span>
-                            <span className="text-[11px] text-text-muted">
-                              {pin.time}
-                            </span>
-                          </div>
-                          {pin.resolved ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-status-approved-fg" />
-                          ) : null}
-                        </div>
-
-                        <p className="mt-2 pl-8 text-xs leading-relaxed text-text-primary">
-                          <span className="mr-1.5 inline-block rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-accent">
-                            {pin.tc}
-                          </span>
-                          {pin.body}
-                        </p>
-
-                        {pin.attachment ? (
-                          <div className="mt-2 pl-8">
-                            <span className="inline-flex items-center gap-1.5 rounded-md border border-border-subtle bg-canvas px-2 py-1 text-[11px] text-text-secondary">
-                              <Paperclip className="h-3 w-3 text-accent" />
-                              {pin.attachment}
-                            </span>
-                          </div>
-                        ) : null}
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Feature Grid */}
-      <section
-        id="features"
-        className="border-t border-border-subtle bg-sidebar/50 px-6 py-20"
-      >
-        <div className="mx-auto max-w-6xl">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-wider text-accent">
-              Studio Capabilities
-            </p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
-              Everything you need for fast video sign-off.
-            </h2>
-            <p className="mt-2 text-sm text-text-secondary">
-              Designed for solo editors and lean post-production teams who want
-              Frame.io speed without per-seat bloat.
-            </p>
-          </div>
+        {/* Architectural Bento Grid — 4 Distinct Interactive Surfaces (No Icon-Box Slop) */}
+        <section className="grid grid-cols-1 border-b border-border-subtle lg:grid-cols-12">
+          {/* Cell 1: 60-Frame Hover-Scrub Filmstrip */}
+          <div className="border-b border-border-subtle py-10 lg:col-span-7 lg:border-b-0 lg:border-r lg:pr-10">
+            <div className="flex items-baseline justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+                  01 / Instant Scrubbing
+                </p>
+                <h2 className="mt-2 text-xl font-semibold tracking-tight text-text-primary">
+                  Hover any clip to scrub 60 frames with zero buffering.
+                </h2>
+              </div>
+              <span className="shrink-0 text-xs tabular-nums text-accent">
+                {FILMSTRIP_FRAMES[hoveredStripIdx]?.tc}
+              </span>
+            </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => {
-              const Icon = f.icon;
-              return (
-                <div
-                  key={f.title}
-                  className="rounded-xl border border-border-subtle bg-surface p-5 transition-colors hover:border-border-strong hover:bg-surface-hover"
-                >
-                  <div className="mb-3.5 flex h-9 w-9 items-center justify-center rounded-lg bg-accent-soft text-accent">
-                    <Icon className="h-4.5 w-4.5" />
-                  </div>
-                  <h3 className="text-sm font-semibold text-text-primary">
-                    {f.title}
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-text-secondary">
-                    {f.desc}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 3-Step Workflow */}
-      <section id="workflow" className="border-t border-border-subtle px-6 py-20">
-        <div className="mx-auto max-w-6xl">
-          <div className="text-center">
-            <p className="text-xs font-semibold uppercase tracking-wider text-accent">
-              How It Works
-            </p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
-              From rough cut to final approval in three steps.
-            </h2>
-          </div>
-
-          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {WORKFLOW_STEPS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.step}
-                  className="rounded-xl border border-border-subtle bg-sidebar p-6"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold tabular-nums text-accent">
-                      {item.step}
+            <div className="mt-6 grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {FILMSTRIP_FRAMES.map((frame, i) => {
+                const active = i === hoveredStripIdx;
+                return (
+                  <button
+                    key={frame.tc}
+                    type="button"
+                    onMouseEnter={() => setHoveredStripIdx(i)}
+                    onClick={() => setHoveredStripIdx(i)}
+                    className={`group relative aspect-[3/4] cursor-pointer overflow-hidden rounded-lg border bg-gradient-to-b text-left transition-all ${
+                      frame.tone
+                    } ${
+                      active
+                        ? "border-accent ring-1 ring-accent/40"
+                        : "border-border-subtle opacity-75 hover:opacity-100"
+                    }`}
+                  >
+                    <span className="absolute left-1.5 top-1.5 text-[9px] font-semibold tracking-wider text-text-muted">
+                      {frame.tag}
                     </span>
-                    <Icon className="h-4 w-4 text-text-muted" />
-                  </div>
-                  <h3 className="mt-4 text-sm font-semibold text-text-primary">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-text-secondary">
-                    {item.desc}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+                    <span className="absolute bottom-1.5 right-1.5 rounded bg-canvas/85 px-1 py-0.5 text-[10px] font-semibold tabular-nums text-text-primary">
+                      {frame.tc}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-      {/* Final CTA Banner */}
-      <section className="px-6 pb-20">
-        <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-border-strong bg-surface p-8 text-center sm:p-12">
-          <h2 className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
-            Ready to ship your next cut faster?
-          </h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-text-secondary">
-            Create your ClipDeck workspace in seconds and start reviewing
-            frame-accurately with your clients.
-          </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => router.push(studioHref ?? "/login?mode=signup")}
-              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-cta px-6 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
-            >
-              {studioHref ? "Open Studio" : "Create Studio Account"}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-            {!studioHref ? (
-              <button
-                type="button"
-                onClick={() => router.push("/login")}
-                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-border-strong bg-sidebar px-5 text-xs font-medium text-text-primary transition-colors hover:bg-surface-hover"
-              >
-                Sign In
-              </button>
-            ) : null}
+            <p className="mt-4 text-xs leading-relaxed text-text-secondary">
+              Every upload automatically generates a lightweight 720p faststart
+              proxy and a 10×6 WebP sprite sheet in the background, cached on
+              local SSD for sub-50ms playback while your original stays intact.
+            </p>
           </div>
-        </div>
-      </section>
 
-      {/* Footer */}
-      <footer className="border-t border-border-subtle px-6 py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
-          <div className="flex items-center gap-2 text-xs text-text-secondary">
+          {/* Cell 2: Physical NLE Keyboard Shuttle */}
+          <div className="py-10 lg:col-span-5 lg:pl-10">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+              02 / Editor Transport
+            </p>
+            <h2 className="mt-2 text-xl font-semibold tracking-tight text-text-primary">
+              Muscle-memory shortcuts from Premiere &amp; Resolve.
+            </h2>
+
+            <div className="mt-6 grid grid-cols-3 gap-2.5">
+              {KEYCAPS.map((item) => {
+                const pressed = activeKey === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setActiveKey(item.key)}
+                    className={`flex cursor-pointer flex-col items-start justify-between rounded-lg border p-3 text-left transition-all ${
+                      pressed
+                        ? "border-accent bg-surface-hover shadow-inner"
+                        : "border-border-strong bg-sidebar hover:bg-surface"
+                    }`}
+                  >
+                    <span
+                      className={`inline-flex h-7 w-7 items-center justify-center rounded border text-xs font-bold ${
+                        pressed
+                          ? "border-accent bg-accent text-accent-ink"
+                          : "border-border-strong bg-canvas text-text-primary"
+                      }`}
+                    >
+                      {item.key}
+                    </span>
+                    <span className="mt-3 text-[11px] font-medium text-text-secondary">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Second Architectural Row: Client Sharing + Raw Telemetry Spec Sheet */}
+        <section className="grid grid-cols-1 border-b border-border-subtle lg:grid-cols-12">
+          {/* Cell 3: Client Share Room */}
+          <div className="border-b border-border-subtle py-10 lg:col-span-5 lg:border-b-0 lg:border-r lg:pr-10">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+              03 / Client Delivery
+            </p>
+            <h2 className="mt-2 text-xl font-semibold tracking-tight text-text-primary">
+              One link. Zero client accounts.
+            </h2>
+            <p className="mt-3 text-xs leading-relaxed text-text-secondary">
+              Send password-protected review links with optional expiry dates
+              and download controls. Clients leave timecoded notes and attach
+              5 MB photo or PDF references directly in the browser.
+            </p>
+
+            <div className="mt-6 rounded-lg border border-border-subtle bg-sidebar p-3.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-text-primary">
+                  <Lock className="h-3.5 w-3.5 text-accent" />
+                  Client Cut v2 · Protected
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] text-status-approved-fg">
+                  <Check className="h-3 w-3" />
+                  Active
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between rounded bg-canvas px-2.5 py-1.5 text-[11px] text-text-muted">
+                <span className="truncate">clipdeck.app/s/ep04-final-v2</span>
+                <span className="shrink-0 font-semibold text-text-secondary">
+                  Downloads Off
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Cell 4: Raw Spec Sheet (Linear / Teenage Engineering style) */}
+          <div className="py-10 lg:col-span-7 lg:pl-10">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+              04 / Architecture &amp; Storage
+            </p>
+            <h2 className="mt-2 text-xl font-semibold tracking-tight text-text-primary">
+              Your own storage. Zero cloud markup.
+            </h2>
+
+            <dl className="mt-6 divide-y divide-border-subtle border-y border-border-subtle text-xs">
+              <div className="grid grid-cols-3 py-3">
+                <dt className="text-text-muted">Storage Backends</dt>
+                <dd className="col-span-2 font-medium text-text-primary">
+                  1 TB Google Drive · Cloudflare R2 · S3 · Local Disk
+                </dd>
+              </div>
+              <div className="grid grid-cols-3 py-3">
+                <dt className="text-text-muted">Playback Pipeline</dt>
+                <dd className="col-span-2 font-medium text-text-primary">
+                  Auto 720p H.264 faststart proxy + 1-second GOP + SSD LRU cache
+                </dd>
+              </div>
+              <div className="grid grid-cols-3 py-3">
+                <dt className="text-text-muted">Attachments</dt>
+                <dd className="col-span-2 font-medium text-text-primary">
+                  Images up to 5 MB (inline lightbox) &amp; PDF scripts
+                </dd>
+              </div>
+              <div className="grid grid-cols-3 py-3">
+                <dt className="text-text-muted">Permanent Delete</dt>
+                <dd className="col-span-2 font-medium text-text-primary">
+                  Purges original, proxy, poster, sprite &amp; attachments from
+                  Drive
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        {/* Minimal Editorial Closing Strip */}
+        <section className="flex flex-col items-start justify-between gap-6 py-16 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">
+              Built for the cut, not the committee.
+            </h2>
+            <p className="mt-1.5 text-sm text-text-secondary">
+              Spin up your private workspace and upload your first sequence.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push(primaryHref)}
+            className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-md bg-cta px-6 text-sm font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
+          >
+            {studioHref ? "Open Studio" : "Create Workspace"}
+            <ArrowUpRight className="h-4 w-4" />
+          </button>
+        </section>
+      </main>
+
+      {/* Utilitarian Studio Footer */}
+      <footer className="border-t border-border-subtle">
+        <div className="mx-auto flex max-w-[1360px] flex-col items-center justify-between gap-3 px-5 py-6 text-xs text-text-muted sm:flex-row sm:px-8">
+          <div className="flex items-center gap-2">
             <ClipDeckLogo />
-            <span className="font-semibold text-text-primary">{BRAND.name}</span>
-            <span>· Cloud Video Review Studio</span>
+            <span className="font-semibold text-text-primary">
+              {BRAND.name}
+            </span>
           </div>
-          <p className="text-xs text-text-muted">
-            Built for frame-accurate creative feedback.
-          </p>
+          <span className="tabular-nums">
+            Frame-accurate review · 9:16 &amp; 16:9 native
+          </span>
         </div>
       </footer>
     </div>

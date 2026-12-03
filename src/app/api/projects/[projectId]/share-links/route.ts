@@ -89,6 +89,12 @@ export async function POST(
       ...parsed.data,
       expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null,
     });
+    const fwdHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    const fwdProto = request.headers.get("x-forwarded-proto") ?? "https";
+    const origin = fwdHost
+      ? `${fwdProto}://${fwdHost}`
+      : new URL(request.url).origin;
+
     return NextResponse.json(
       {
         shareLink: {
@@ -101,7 +107,7 @@ export async function POST(
         },
         // Returned ONCE on creation; only SHA-256 hash is stored in DB.
         token: rawToken,
-        shareUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/s/${rawToken}`,
+        shareUrl: `${origin}/s/${rawToken}`,
       },
       { status: 201 }
     );

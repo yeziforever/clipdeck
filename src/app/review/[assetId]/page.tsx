@@ -86,6 +86,11 @@ export default function ReviewAssetPage() {
         const res = await fetch(
           `/api/assets/${assetId}?workspaceId=${encodeURIComponent(workspaceId)}`
         );
+        if (res.status === 401) {
+          const next = `/review/${assetId}?workspaceId=${encodeURIComponent(workspaceId)}`;
+          router.replace(`/login?next=${encodeURIComponent(next)}`);
+          return;
+        }
         if (!res.ok) {
           throw new Error(`Could not load asset (${res.status})`);
         }

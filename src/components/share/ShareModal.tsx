@@ -87,12 +87,17 @@ export function ShareModal({
       }
       const data = (await res.json()) as {
         shareLink: { id: string; expiresAt: string | null };
+        token?: string;
         shareUrl: string;
       };
-      setGeneratedUrl(data.shareUrl);
+      const resolvedUrl =
+        data.token && typeof window !== "undefined"
+          ? `${window.location.origin}/s/${data.token}`
+          : data.shareUrl;
+      setGeneratedUrl(resolvedUrl);
       onCreated?.({
         id: data.shareLink.id,
-        shareUrl: data.shareUrl,
+        shareUrl: resolvedUrl,
         hasPassword: requirePassword,
         allowComments,
         allowDownloads,

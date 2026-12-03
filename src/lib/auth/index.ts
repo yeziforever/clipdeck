@@ -24,6 +24,7 @@ function createAuth() {
     trustedOrigins: [
       appUrl,
       "http://localhost:3000",
+      "https://*.onrender.com",
       "https://*.hf.space",
       "https://huggingface.co",
     ],

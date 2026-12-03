@@ -123,7 +123,7 @@ export function TopBar({
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
-            onClick={() => router.push("/")}
+            onClick={() => router.push("/?home=1")}
             className="flex cursor-pointer items-center gap-2 rounded-md pr-1 text-text-primary transition-opacity hover:opacity-90"
           >
             <ClipDeckLogo />

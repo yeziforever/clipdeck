@@ -1053,6 +1053,32 @@ export default function ProjectPage() {
     <div className="flex h-screen overflow-hidden bg-canvas">
       <GlobalIconRail
         notifications={notifications}
+        uploadedItems={[
+          ...uploadQueue
+            .filter((q) => q.status !== "done")
+            .map((q) => ({
+              id: `q-${q.id}`,
+              title: q.filename,
+              status: (q.status === "error" ? "error" : "uploading") as
+                | "uploading"
+                | "error",
+              progress: q.progressPct,
+              meta:
+                q.status === "error"
+                  ? q.error ?? "Upload failed"
+                  : q.etaLabel ?? "Uploading…",
+            })),
+          ...assets.map((a) => ({
+            id: a.id,
+            title: a.title,
+            status: "completed" as const,
+            meta: a.createdAtLabel,
+            href:
+              isLiveUuid && workspaceId
+                ? `/review/${a.id}?workspaceId=${workspaceId}`
+                : `/review/${a.id}`,
+          })),
+        ]}
         activeUploadPct={activeUploadPct}
         activeUploadEta={activeUploadEta}
         onGoHome={() => {

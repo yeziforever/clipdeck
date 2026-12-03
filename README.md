@@ -31,7 +31,7 @@ Upload 9:16 Reels or 16:9 Masters to your own storage (Google Drive, Cloudflare 
 ## Quick Start (Local Development)
 
 ```bash
-git clone https://github.com/<your-username>/clipdeck.git
+git clone https://github.com/yeziforever/clipdeck.git
 cd clipdeck
 npm install
 cp .env.example .env.local

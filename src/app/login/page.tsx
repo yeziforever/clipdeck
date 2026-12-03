@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth/client";
@@ -226,12 +225,13 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-4 border-t border-border-subtle pt-3 text-center">
-          <Link
-            href="/projects/mythos-feedback"
-            className="text-xs text-text-secondary transition-colors hover:text-accent"
+          <button
+            type="button"
+            onClick={() => router.push("/projects/mythos-feedback")}
+            className="cursor-pointer text-xs text-text-secondary transition-colors hover:text-accent"
           >
             Preview Demo Deck (no account needed) →
-          </Link>
+          </button>
         </div>
       </div>
     </main>

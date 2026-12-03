@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   CloudUpload,
@@ -40,6 +40,7 @@ export function GlobalIconRail({
   onOpenShortcuts,
   onSignOut,
 }: GlobalIconRailProps) {
+  const router = useRouter();
   const isUploading = activeUploadPct !== null;
   return (
     <aside
@@ -159,13 +160,11 @@ export function GlobalIconRail({
               sideOffset={10}
               className="animate-menu-in z-50 min-w-[164px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
             >
-              <DropdownMenu.Item asChild>
-                <Link
-                  href="/login"
-                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
-                >
-                  Switch Account
-                </Link>
+              <DropdownMenu.Item
+                onSelect={() => router.push("/login")}
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+              >
+                Switch Account
               </DropdownMenu.Item>
               {onSignOut ? (
                 <DropdownMenu.Item

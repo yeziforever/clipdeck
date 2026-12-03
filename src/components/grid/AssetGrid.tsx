@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowUp,
@@ -95,6 +95,7 @@ export function AssetGrid({
   onRestoreAsset,
   onResetFilters,
 }: AssetGridProps) {
+  const router = useRouter();
   const totalBytes = assets.reduce((acc, asset) => {
     const active =
       asset.versions.find((v) => v.id === asset.activeVersionId) ??
@@ -236,12 +237,19 @@ export function AssetGrid({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <Link
-                      href={reviewHref}
-                      className="block truncate text-[13px] font-semibold text-text-primary hover:text-accent"
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey) {
+                          window.open(reviewHref, "_blank", "noopener,noreferrer");
+                          return;
+                        }
+                        router.push(reviewHref);
+                      }}
+                      className="block w-full cursor-pointer truncate text-left text-[13px] font-semibold text-text-primary hover:text-accent"
                     >
                       {asset.title}
-                    </Link>
+                    </button>
                     {visibleFields.meta ? (
                       <p className="truncate text-[12px] text-text-secondary">
                         {asset.uploadedBy} · {asset.createdAtLabel}

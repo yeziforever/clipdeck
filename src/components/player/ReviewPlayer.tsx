@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -643,13 +642,14 @@ export function ReviewPlayer({
       <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-sidebar px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {!guestMode ? (
-            <Link
-              href={backHref ?? `/projects/${asset.projectId}`}
+            <button
+              type="button"
+              onClick={() => router.push(backHref ?? `/projects/${asset.projectId}`)}
               aria-label="Back to project grid"
-              className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
             >
               <ArrowLeft className="h-4 w-4" />
-            </Link>
+            </button>
           ) : null}
 
           <h1 className="truncate text-sm font-semibold text-text-primary">

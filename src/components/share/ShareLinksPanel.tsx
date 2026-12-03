@@ -141,15 +141,20 @@ export function ShareLinksPanel({
 
                 <div className="flex items-center gap-2">
                   {link.shareUrl && isActive ? (
-                    <a
-                      href={link.shareUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border-strong bg-sidebar px-2.5 text-xs font-medium text-text-primary hover:bg-surface-hover"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.open(
+                          link.shareUrl!,
+                          "_blank",
+                          "noopener,noreferrer"
+                        )
+                      }
+                      className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-border-strong bg-sidebar px-2.5 text-xs font-medium text-text-primary hover:bg-surface-hover"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       Open
-                    </a>
+                    </button>
                   ) : null}
 
                   {isActive ? (

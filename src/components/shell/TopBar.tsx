@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -106,6 +106,7 @@ export function TopBar({
   onOpenShareModal,
   searchInputRef,
 }: TopBarProps) {
+  const router = useRouter();
   const [localShortcutsOpen, setLocalShortcutsOpen] = useState(false);
   const shortcutsOpen = controlledShortcutsOpen ?? localShortcutsOpen;
   const setShortcutsOpen = onShortcutsOpenChange ?? setLocalShortcutsOpen;
@@ -120,15 +121,16 @@ export function TopBar({
       <div className="flex h-14 items-center justify-between gap-4 border-b border-border-subtle px-4">
         {/* Left: Brand + Sidebar Toggle + Project */}
         <div className="flex min-w-0 items-center gap-2.5">
-          <Link
-            href="/projects/mythos-feedback"
-            className="flex items-center gap-2 rounded-md pr-1 text-text-primary transition-opacity hover:opacity-90"
+          <button
+            type="button"
+            onClick={() => router.push("/projects/mythos-feedback")}
+            className="flex cursor-pointer items-center gap-2 rounded-md pr-1 text-text-primary transition-opacity hover:opacity-90"
           >
             <ClipDeckLogo />
             <span className="text-[14px] font-bold tracking-tight">
               {BRAND.name}
             </span>
-          </Link>
+          </button>
 
           <span className="h-4 w-px bg-border-strong" />
 
@@ -276,26 +278,25 @@ export function TopBar({
                 ) : (
                   <div className="space-y-1.5 text-xs">
                     {notifications.map((item) => (
-                      <DropdownMenu.Item key={item.id} asChild>
-                        <Link
-                          href={item.href}
-                          className="group flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-sidebar p-2.5 outline-none transition-colors hover:bg-surface-hover focus:bg-surface-hover"
-                        >
-                          <div className="min-w-0">
-                            <p className="leading-snug text-text-primary">
-                              <strong>{item.actor}</strong> {item.action}{" "}
-                              {item.highlight ? (
-                                <span className="font-semibold tabular-nums text-accent">
-                                  {item.highlight}
-                                </span>
-                              ) : null}
-                            </p>
-                            <p className="mt-0.5 truncate text-[11.5px] text-text-secondary">
-                              {item.clipTitle} · {item.timeLabel}
-                            </p>
-                          </div>
-                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary" />
-                        </Link>
+                      <DropdownMenu.Item
+                        key={item.id}
+                        onSelect={() => router.push(item.href)}
+                        className="group flex cursor-pointer items-center justify-between gap-2 rounded-lg bg-sidebar p-2.5 outline-none transition-colors hover:bg-surface-hover focus:bg-surface-hover"
+                      >
+                        <div className="min-w-0">
+                          <p className="leading-snug text-text-primary">
+                            <strong>{item.actor}</strong> {item.action}{" "}
+                            {item.highlight ? (
+                              <span className="font-semibold tabular-nums text-accent">
+                                {item.highlight}
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11.5px] text-text-secondary">
+                            {item.clipTitle} · {item.timeLabel}
+                          </p>
+                        </div>
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-text-primary" />
                       </DropdownMenu.Item>
                     ))}
                   </div>
@@ -331,13 +332,11 @@ export function TopBar({
                 sideOffset={6}
                 className="animate-menu-in z-50 min-w-[160px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
               >
-                <DropdownMenu.Item asChild>
-                  <Link
-                    href="/login"
-                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
-                  >
-                    Switch Account
-                  </Link>
+                <DropdownMenu.Item
+                  onSelect={() => router.push("/login")}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                >
+                  Switch Account
                 </DropdownMenu.Item>
                 {onSignOut ? (
                   <DropdownMenu.Item

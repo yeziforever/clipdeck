@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import {
   MOCK_ASSETS,
@@ -62,6 +61,7 @@ function mapApiComment(row: ApiCommentRow): MockComment {
 }
 
 export default function ReviewAssetPage() {
+  const router = useRouter();
   const params = useParams<{ assetId: string }>();
   const searchParams = useSearchParams();
   const assetId = params.assetId;
@@ -204,13 +204,14 @@ export default function ReviewAssetPage() {
           {error ??
             "The requested asset does not exist or may have been moved to Recently Deleted."}
         </p>
-        <Link
-          href={`/projects/${MOCK_PROJECT.id}`}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-cta px-3 py-1.5 text-xs font-semibold text-cta-ink hover:bg-cta-hover"
+        <button
+          type="button"
+          onClick={() => router.push(`/projects/${MOCK_PROJECT.id}`)}
+          className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-cta px-3 py-1.5 text-xs font-semibold text-cta-ink hover:bg-cta-hover"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Project
-        </Link>
+        </button>
       </main>
     );
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Copy,
@@ -70,6 +70,7 @@ export function AssetCard({
   onPermanentDelete,
   onRestore,
 }: AssetCardProps) {
+  const router = useRouter();
   const [scrubFraction, setScrubFraction] = useState<number | null>(null);
   const [spriteLoaded, setSpriteLoaded] = useState(false);
   const [spriteRows, setSpriteRows] = useState(DEFAULT_SPRITE_ROWS);
@@ -77,6 +78,15 @@ export function AssetCard({
   const [videoFrameReady, setVideoFrameReady] = useState(false);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastSeekAtRef = useRef(0);
+
+  const targetHref = reviewHref ?? `/review/${asset.id}`;
+  const openReview = (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey) {
+      window.open(targetHref, "_blank", "noopener,noreferrer");
+      return;
+    }
+    router.push(targetHref);
+  };
 
   const activeVersion =
     asset.versions.find((v) => v.id === asset.activeVersionId) ??
@@ -171,10 +181,11 @@ export function AssetCard({
           setVideoFrameReady(false);
         }}
       >
-        <Link
-          href={reviewHref ?? `/review/${asset.id}`}
+        <button
+          type="button"
+          onClick={openReview}
           aria-label={`Open ${asset.title} in review player`}
-          className="relative flex h-full w-full items-center justify-center"
+          className="relative flex h-full w-full cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-left"
         >
           {scrubFraction !== null && spriteLoaded && activeVersion.spriteUrl ? (
             <div
@@ -237,7 +248,7 @@ export function AssetCard({
               ) : null}
             </>
           )}
-        </Link>
+        </button>
 
         {/* Top-left selection checkbox */}
         <label
@@ -302,13 +313,14 @@ export function AssetCard({
       {/* Slender Frame.io Card Footer: Title + Uploader/More Row + Recessed Status Box */}
       <div className="flex flex-1 flex-col justify-between gap-2.5 px-3 py-2.5">
         <div className="space-y-0.5">
-          <Link
-            href={reviewHref ?? `/review/${asset.id}`}
+          <button
+            type="button"
+            onClick={openReview}
             title={asset.title}
-            className="block truncate text-[13px] font-semibold leading-snug text-text-primary transition-colors hover:text-accent"
+            className="block w-full cursor-pointer truncate text-left text-[13px] font-semibold leading-snug text-text-primary transition-colors hover:text-accent"
           >
             {asset.title}
-          </Link>
+          </button>
           <div className="flex items-center justify-between gap-1.5">
             {visibleFields.meta ? (
               <p className="min-w-0 truncate text-[12px] text-text-secondary">

@@ -31,6 +31,26 @@ function createAuth() {
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,
+      minPasswordLength: 8,
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            const cleanName = (user.name ?? "").trim();
+            if (
+              cleanName.length < 2 ||
+              cleanName.length > 60 ||
+              cleanName.includes("@")
+            ) {
+              throw new Error(
+                "Name must be 2–60 characters and cannot be an email address."
+              );
+            }
+            return { data: { ...user, name: cleanName } };
+          },
+        },
+      },
     },
   });
 }

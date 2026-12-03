@@ -27,6 +27,7 @@ interface ProjectSidebarProps {
   shareLinkCount?: number;
   storageUsedBytes?: number;
   storageQuotaBytes?: number;
+  memberCount?: number;
   onSelectFolder: (folderId: string | null) => void;
   onSelectDeleted: () => void;
   onSelectShareLinks?: () => void;
@@ -45,6 +46,7 @@ export function ProjectSidebar({
   shareLinkCount = 0,
   storageUsedBytes = 0,
   storageQuotaBytes = 10 * 1024 * 1024 * 1024,
+  memberCount = 1,
   onSelectFolder,
   onSelectDeleted,
   onSelectShareLinks,
@@ -118,7 +120,7 @@ export function ProjectSidebar({
                 {project.name}
               </p>
               <p className="mt-0.5 text-[11.5px] text-text-secondary">
-                2 Members
+                {memberCount === 1 ? "1 Member" : `${memberCount} Members`}
               </p>
             </div>
           </div>

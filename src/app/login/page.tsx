@@ -62,7 +62,7 @@ function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           workspaceId,
-          name: "Client Review Deck",
+          name: "My First Project",
         }),
       });
       if (!createProj.ok) throw new Error("Failed to initialize project.");
@@ -79,10 +79,39 @@ function LoginForm() {
     setSubmitting(true);
 
     try {
+      const trimmedEmail = email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+        setError("Please enter a valid email address.");
+        return;
+      }
+
       if (mode === "signup") {
+        const trimmedName = name.trim();
+        if (
+          trimmedName.length < 2 ||
+          trimmedName.length > 60 ||
+          trimmedName.includes("@") ||
+          !/^[\p{L}][\p{L}\s'.-]{1,59}$/u.test(trimmedName)
+        ) {
+          setError(
+            "Please enter your real name (2–60 letters, not an email address)."
+          );
+          return;
+        }
+        if (
+          password.length < 8 ||
+          !/[A-Za-z]/.test(password) ||
+          !/[0-9]/.test(password)
+        ) {
+          setError(
+            "Password must be at least 8 characters and include both letters and numbers."
+          );
+          return;
+        }
+
         const res = await authClient.signUp.email({
-          name: name.trim() || "Editor",
-          email: email.trim(),
+          name: trimmedName,
+          email: trimmedEmail,
           password,
         });
         if (res.error) {
@@ -91,7 +120,7 @@ function LoginForm() {
         }
       } else {
         const res = await authClient.signIn.email({
-          email: email.trim(),
+          email: trimmedEmail,
           password,
         });
         if (res.error) {

@@ -36,6 +36,10 @@ import {
 import { ProjectSidebar } from "@/components/shell/ProjectSidebar";
 import { PromptDialog } from "@/components/shell/PromptDialog";
 import {
+  TeamMembersModal,
+  type WorkspaceMemberInfo,
+} from "@/components/shell/TeamMembersModal";
+import {
   TopBar,
   type GridAppearance,
   type ProjectSummaryOption,
@@ -113,7 +117,25 @@ export default function ProjectPage() {
   const [projectsList, setProjectsList] = useState<ProjectSummaryOption[]>(
     isLiveUuid ? [] : [{ id: MOCK_PROJECT.id, name: MOCK_PROJECT.name }]
   );
-  const [project, setProject] = useState<MockProject>(MOCK_PROJECT);
+  const [workspacesList, setWorkspacesList] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
+  const [teamMembers, setTeamMembers] = useState<WorkspaceMemberInfo[]>([]);
+  const [myWorkspaceRole, setMyWorkspaceRole] = useState<"owner" | "member">(
+    "owner"
+  );
+  const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [project, setProject] = useState<MockProject>(
+    isLiveUuid
+      ? {
+          id: projectId,
+          name: "Loading…",
+          memberCount: 1,
+          totalSizeBytes: 0,
+          folders: [],
+        }
+      : MOCK_PROJECT
+  );
   const [assets, setAssets] = useState<MockAsset[]>([]);
   const [deletedDemoAssets, setDeletedDemoAssets] = useState<MockAsset[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -149,6 +171,42 @@ export default function ProjectPage() {
       cancelled = true;
     };
   }, []);
+
+  // Load user's workspaces + current workspace team members (real live member count)
+  useEffect(() => {
+    if (!isLiveUuid || !workspaceId) return;
+    let cancelled = false;
+
+    fetch("/api/workspaces")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { workspaces?: Array<{ id: string; name: string }> } | null) => {
+        if (!cancelled && Array.isArray(data?.workspaces)) {
+          setWorkspacesList(data.workspaces);
+        }
+      })
+      .catch(() => {});
+
+    fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/members`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            members?: WorkspaceMemberInfo[];
+            myRole?: "owner" | "member";
+          } | null
+        ) => {
+          if (!cancelled && Array.isArray(data?.members)) {
+            setTeamMembers(data.members);
+            if (data.myRole) setMyWorkspaceRole(data.myRole);
+          }
+        }
+      )
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLiveUuid, workspaceId]);
 
   // Hydrate demo assets after filtering persisted soft-deletes & permanent deletes (zero flash)
   useEffect(() => {
@@ -1163,6 +1221,37 @@ export default function ProjectPage() {
                 }, 0)
           }
           storageQuotaBytes={storageQuotaInfo.limitBytes}
+          memberCount={Math.max(1, teamMembers.length)}
+          projects={projectsList}
+          workspaces={workspacesList}
+          currentWorkspaceId={workspaceId}
+          onSelectProject={(id) => {
+            if (isLiveUuid && workspaceId) {
+              router.push(`/projects/${id}?workspaceId=${workspaceId}`);
+            } else {
+              const matched = projectsList.find((p) => p.id === id);
+              if (matched)
+                setProject((prev) => ({ ...prev, id, name: matched.name }));
+            }
+          }}
+          onCreateProject={() => void handleCreateProject()}
+          onSelectWorkspace={async (nextWsId) => {
+            if (nextWsId === workspaceId) return;
+            const res = await fetch(
+              `/api/projects?workspaceId=${encodeURIComponent(nextWsId)}`
+            );
+            if (!res.ok) return;
+            const data = (await res.json()) as {
+              projects?: Array<{ id: string }>;
+            };
+            const firstProjId = data.projects?.[0]?.id;
+            if (firstProjId) {
+              router.push(`/projects/${firstProjId}?workspaceId=${nextWsId}`);
+            }
+          }}
+          onOpenTeamModal={
+            isLiveUuid && workspaceId ? () => setTeamModalOpen(true) : undefined
+          }
           onSelectFolder={(folderId) => {
             setShowDeleted(false);
             setShowShareLinks(false);
@@ -1380,6 +1469,53 @@ export default function ProjectPage() {
         onClearDone={() =>
           setUploadQueue((prev) => prev.filter((item) => item.status !== "done"))
         }
+      />
+
+      <TeamMembersModal
+        open={teamModalOpen}
+        onOpenChange={setTeamModalOpen}
+        workspaceName={
+          workspacesList.find((w) => w.id === workspaceId)?.name ??
+          "Your Workspace"
+        }
+        members={teamMembers}
+        myRole={myWorkspaceRole}
+        onAddMember={async (email) => {
+          if (!workspaceId) return "No active workspace.";
+          const res = await fetch(
+            `/api/workspaces/${encodeURIComponent(workspaceId)}/members`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email }),
+            }
+          );
+          const data = (await res.json().catch(() => ({}))) as {
+            member?: WorkspaceMemberInfo;
+            error?: string;
+          };
+          if (!res.ok) {
+            return data.error ?? "Could not add editor.";
+          }
+          if (data.member) {
+            setTeamMembers((prev) =>
+              prev.some((m) => m.userId === data.member!.userId)
+                ? prev
+                : [...prev, data.member!]
+            );
+          }
+          return null;
+        }}
+        onRemoveMember={async (userId) => {
+          if (!workspaceId) return;
+          const res = await fetch(
+            `/api/workspaces/${encodeURIComponent(workspaceId)}/members?userId=${encodeURIComponent(userId)}`,
+            { method: "DELETE" }
+          );
+          if (res.ok) {
+            setTeamMembers((prev) => prev.filter((m) => m.userId !== userId));
+          }
+        }}
       />
 
       <ShareModal

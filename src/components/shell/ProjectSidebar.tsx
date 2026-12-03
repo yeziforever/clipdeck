@@ -1,17 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
   Folder,
+  FolderPlus,
   Images,
   LayoutGrid,
   List,
   ListFilter,
   Plus,
   Trash2,
+  Users,
 } from "lucide-react";
 import type { MockProject } from "@/lib/mock/data";
 import { formatBytes } from "@/lib/mock/data";
@@ -28,6 +32,13 @@ interface ProjectSidebarProps {
   storageUsedBytes?: number;
   storageQuotaBytes?: number;
   memberCount?: number;
+  projects?: Array<{ id: string; name: string }>;
+  workspaces?: Array<{ id: string; name: string }>;
+  currentWorkspaceId?: string | null;
+  onSelectProject?: (projectId: string) => void;
+  onCreateProject?: () => void;
+  onSelectWorkspace?: (workspaceId: string) => void;
+  onOpenTeamModal?: () => void;
   onSelectFolder: (folderId: string | null) => void;
   onSelectDeleted: () => void;
   onSelectShareLinks?: () => void;
@@ -47,6 +58,13 @@ export function ProjectSidebar({
   storageUsedBytes = 0,
   storageQuotaBytes = 10 * 1024 * 1024 * 1024,
   memberCount = 1,
+  projects = [],
+  workspaces = [],
+  currentWorkspaceId = null,
+  onSelectProject,
+  onCreateProject,
+  onSelectWorkspace,
+  onOpenTeamModal,
   onSelectFolder,
   onSelectDeleted,
   onSelectShareLinks,
@@ -93,39 +111,118 @@ export function ProjectSidebar({
       }`}
     >
       <div className="flex h-full w-full flex-col">
-        {/* Project Header Row (1:1 Frame.io Wave Tile + Name + Members + Switcher Chevron) */}
-        <div className="flex items-center justify-between gap-2 px-3.5 pb-3 pt-3.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="brand-gradient-tile relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg">
-              <svg
-                viewBox="0 0 36 36"
-                fill="none"
-                aria-hidden="true"
-                className="h-full w-full"
-              >
-                <path
-                  d="M-4 22C4 16 14 26 24 18C30 13 35 15 40 12V40H-4V22Z"
-                  fill="currentColor"
-                  className="text-cta-ink/20"
-                />
-                <path
-                  d="M-4 28C6 22 18 31 28 23C34 18 37 20 40 18V40H-4V28Z"
-                  fill="currentColor"
-                  className="text-cta-ink/15"
-                />
-              </svg>
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-[13.5px] font-semibold leading-tight text-text-primary">
-                {project.name}
-              </p>
-              <p className="mt-0.5 text-[11.5px] text-text-secondary">
-                {memberCount === 1 ? "1 Member" : `${memberCount} Members`}
-              </p>
-            </div>
-          </div>
-          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
-        </div>
+        {/* Clickable Project & Workspace Switcher Header (Frame.io V4 1:1) */}
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button
+              type="button"
+              aria-label="Switch project or manage team"
+              className="flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 pb-3 pt-3.5 text-left transition-colors hover:bg-surface/60"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="brand-gradient-tile relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+                  <svg
+                    viewBox="0 0 36 36"
+                    fill="none"
+                    aria-hidden="true"
+                    className="h-full w-full"
+                  >
+                    <path
+                      d="M-4 22C4 16 14 26 24 18C30 13 35 15 40 12V40H-4V22Z"
+                      fill="currentColor"
+                      className="text-cta-ink/20"
+                    />
+                    <path
+                      d="M-4 28C6 22 18 31 28 23C34 18 37 20 40 18V40H-4V28Z"
+                      fill="currentColor"
+                      className="text-cta-ink/15"
+                    />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[13.5px] font-semibold leading-tight text-text-primary">
+                    {project.name}
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] text-text-secondary">
+                    {memberCount === 1 ? "1 Member" : `${memberCount} Members`}
+                  </p>
+                </div>
+              </div>
+              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="start"
+              sideOffset={4}
+              className="animate-menu-in z-50 min-w-[236px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+            >
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                Projects
+              </div>
+              {projects.map((p) => (
+                <DropdownMenu.Item
+                  key={p.id}
+                  onSelect={() => onSelectProject?.(p.id)}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                >
+                  <span className="truncate font-medium">{p.name}</span>
+                  {p.id === project.id ? (
+                    <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
+                  ) : null}
+                </DropdownMenu.Item>
+              ))}
+              {onCreateProject ? (
+                <DropdownMenu.Item
+                  onSelect={onCreateProject}
+                  className="mt-0.5 flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-secondary outline-none hover:bg-surface-hover hover:text-text-primary"
+                >
+                  <FolderPlus className="h-3.5 w-3.5 text-accent" />
+                  New Project
+                </DropdownMenu.Item>
+              ) : null}
+
+              {workspaces.length > 1 && onSelectWorkspace ? (
+                <>
+                  <DropdownMenu.Separator className="my-1.5 h-px bg-border-subtle" />
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                    Workspaces
+                  </div>
+                  {workspaces.map((ws) => (
+                    <DropdownMenu.Item
+                      key={ws.id}
+                      onSelect={() => onSelectWorkspace(ws.id)}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                    >
+                      <span className="truncate">{ws.name}</span>
+                      {ws.id === currentWorkspaceId ? (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
+                      ) : null}
+                    </DropdownMenu.Item>
+                  ))}
+                </>
+              ) : null}
+
+              {onOpenTeamModal ? (
+                <>
+                  <DropdownMenu.Separator className="my-1.5 h-px bg-border-subtle" />
+                  <DropdownMenu.Item
+                    onSelect={onOpenTeamModal}
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Users className="h-3.5 w-3.5 text-accent" />
+                      Team &amp; Invite Editors
+                    </span>
+                    <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] tabular-nums text-text-secondary">
+                      {memberCount}
+                    </span>
+                  </DropdownMenu.Item>
+                </>
+              ) : null}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
 
         {/* Primary Navigation Tree */}
         <nav className="flex-1 overflow-y-auto px-2.5 py-1.5">

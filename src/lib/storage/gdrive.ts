@@ -1,8 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { sha256Hex, signHmacPayload } from "@/lib/security/crypto";
+import {
+  deleteCachedFile,
+  putCachedBuffer,
+  putCachedFromFile,
+  putCachedFromParts,
+} from "./local-cache";
 import {
   floorToTwoHourWindow,
   type CompletedPart,
@@ -335,6 +341,13 @@ export class GoogleDriveStorageProvider implements StorageProvider {
       });
     }
 
+    // Keep an SSD cache copy of the assembled file for instant <5ms playback & FFmpeg proxy generation
+    await putCachedFromParts(
+      safeKey,
+      partPaths.map((p) => p.filePath),
+      totalSize
+    ).catch(() => {});
+
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 
@@ -407,6 +420,106 @@ export class GoogleDriveStorageProvider implements StorageProvider {
       sizeBytes: params.body.byteLength,
       contentType: params.contentType,
     });
+    await putCachedBuffer(safeKey, params.body).catch(() => {});
+  }
+
+  /**
+   * Streams a local file (e.g. a 720p FFmpeg proxy MP4) to Google Drive via
+   * Resumable Upload in 16 MiB chunks, and caches it locally in `.clipdeck-cache/`.
+   */
+  async putFile(params: {
+    key: string;
+    filePath: string;
+    contentType: string;
+  }): Promise<void> {
+    const safeKey = assertSafeKey(params.key);
+    const info = await stat(params.filePath);
+    const totalSize = info.size;
+    if (totalSize <= 0) {
+      throw new Error("Cannot upload empty file to Google Drive");
+    }
+
+    const existing = await this.resolveFileByKey(safeKey);
+    if (existing) {
+      await this.deleteObjects([safeKey]);
+    }
+
+    const token = await this.getAccessToken();
+    const driveMeta: Record<string, unknown> = {
+      name: safeKey.replace(/\//g, "__"),
+      mimeType: params.contentType,
+      appProperties: { ck: driveKeyHash(safeKey) },
+    };
+    if (this.folderId) driveMeta.parents = [this.folderId];
+
+    const initRes = await fetch(
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json; charset=UTF-8",
+          "X-Upload-Content-Type": params.contentType,
+          "X-Upload-Content-Length": String(totalSize),
+        },
+        body: JSON.stringify(driveMeta),
+      }
+    );
+    if (!initRes.ok) {
+      const txt = await initRes.text().catch(() => "");
+      throw new Error(`Google Drive putFile init failed (${initRes.status}): ${txt}`);
+    }
+    const sessionUrl = initRes.headers.get("location");
+    if (!sessionUrl) {
+      throw new Error("Google Drive putFile missing Location header");
+    }
+
+    const CHUNK_SIZE = 16 * 1024 * 1024; // 16 MiB (multiple of 256 KiB)
+    const fh = await open(params.filePath, "r");
+    let offset = 0;
+    let finalFileId = "";
+    try {
+      while (offset < totalSize) {
+        const len = Math.min(CHUNK_SIZE, totalSize - offset);
+        const buf = Buffer.allocUnsafe(len);
+        const { bytesRead } = await fh.read(buf, 0, len, offset);
+        const slice = bytesRead === len ? buf : buf.subarray(0, bytesRead);
+        const rangeEnd = offset + bytesRead - 1;
+        const chunkRes = await fetch(sessionUrl, {
+          method: "PUT",
+          headers: {
+            "Content-Length": String(bytesRead),
+            "Content-Range": `bytes ${offset}-${rangeEnd}/${totalSize}`,
+          },
+          body: slice,
+        });
+
+        const isLast = offset + bytesRead >= totalSize;
+        if (isLast) {
+          if (!chunkRes.ok) {
+            const txt = await chunkRes.text().catch(() => "");
+            throw new Error(`Google Drive putFile chunk failed (${chunkRes.status}): ${txt}`);
+          }
+          const created = (await chunkRes.json()) as { id: string };
+          finalFileId = created.id;
+        } else if (chunkRes.status !== 308 && !chunkRes.ok) {
+          const txt = await chunkRes.text().catch(() => "");
+          throw new Error(`Google Drive putFile chunk failed (${chunkRes.status}): ${txt}`);
+        }
+        offset += bytesRead;
+      }
+    } finally {
+      await fh.close();
+    }
+
+    if (finalFileId) {
+      this.fileCache.set(safeKey, {
+        fileId: finalFileId,
+        sizeBytes: totalSize,
+        contentType: params.contentType,
+      });
+    }
+    await putCachedFromFile(safeKey, params.filePath).catch(() => {});
   }
 
   async getSignedReadUrl(params: {
@@ -460,6 +573,7 @@ export class GoogleDriveStorageProvider implements StorageProvider {
         const safeKey = assertSafeKey(key);
         const info = await this.resolveFileByKey(safeKey);
         this.fileCache.delete(safeKey);
+        await deleteCachedFile(safeKey);
         if (!info) continue;
         await fetch(
           `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(info.fileId)}`,

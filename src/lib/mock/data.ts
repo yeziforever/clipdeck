@@ -10,6 +10,7 @@ export interface MockAssetVersion {
   id: string;
   versionNumber: number;
   videoUrl: string;
+  proxyUrl?: string | null;
   posterUrl: string;
   spriteUrl: string;
   sizeBytes: number;

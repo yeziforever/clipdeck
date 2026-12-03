@@ -14,6 +14,7 @@ import {
   softDeleteAsset,
   updateAsset,
 } from "@/lib/review/service";
+import { scheduleLocalSpriteGeneration } from "@/lib/media/sprite-generator";
 import { getStorageProvider } from "@/lib/storage";
 
 const uuidSchema = z.string().uuid();
@@ -76,35 +77,60 @@ export async function GET(
 
     const storage = getStorageProvider();
     const signedVersions = await Promise.all(
-      versions.map(async (v) => ({
-        ...v,
-        videoUrl:
-          v.uploadStatus === "ready"
+      versions.map(async (v) => {
+        if (v.uploadStatus === "ready" && (!v.proxyKey || !v.spriteKey)) {
+          scheduleLocalSpriteGeneration({
+            workspaceId: workspaceId!,
+            versionId: v.id,
+            storageKey: v.storageKey,
+            durationMs: v.durationMs,
+            hasPoster: Boolean(v.posterKey),
+            hasSprite: Boolean(v.spriteKey),
+            hasProxy: Boolean(v.proxyKey),
+            db,
+            storage,
+          });
+        }
+        return {
+          ...v,
+          videoUrl:
+            v.uploadStatus === "ready"
+              ? (
+                  await storage.getSignedReadUrl({
+                    key: v.storageKey,
+                    kind: "video",
+                    expiresInSeconds: 3_600,
+                  })
+                ).url
+              : null,
+          proxyUrl:
+            v.uploadStatus === "ready" && v.proxyKey
+              ? (
+                  await storage.getSignedReadUrl({
+                    key: v.proxyKey,
+                    kind: "video",
+                    expiresInSeconds: 3_600,
+                  })
+                ).url
+              : null,
+          posterUrl: v.posterKey
             ? (
                 await storage.getSignedReadUrl({
-                  key: v.storageKey,
-                  kind: "video",
-                  expiresInSeconds: 3_600,
+                  key: v.posterKey,
+                  kind: "poster",
                 })
               ).url
             : null,
-        posterUrl: v.posterKey
-          ? (
-              await storage.getSignedReadUrl({
-                key: v.posterKey,
-                kind: "poster",
-              })
-            ).url
-          : null,
-        spriteUrl: v.spriteKey
-          ? (
-              await storage.getSignedReadUrl({
-                key: v.spriteKey,
-                kind: "sprite",
-              })
-            ).url
-          : null,
-      }))
+          spriteUrl: v.spriteKey
+            ? (
+                await storage.getSignedReadUrl({
+                  key: v.spriteKey,
+                  kind: "sprite",
+                })
+              ).url
+            : null,
+        };
+      })
     );
 
     return NextResponse.json({ asset, versions: signedVersions });
@@ -225,6 +251,7 @@ export async function DELETE(
       let reclaimBytes = 0;
       for (const v of versions) {
         if (v.storageKey) keys.push(v.storageKey);
+        if (v.proxyKey) keys.push(v.proxyKey);
         if (v.posterKey) keys.push(v.posterKey);
         if (v.spriteKey) keys.push(v.spriteKey);
         reclaimBytes += v.sizeBytes ?? 0;

@@ -224,6 +224,7 @@ export const assetVersions = pgTable(
       .notNull()
       .default("pending_upload"),
     storageKey: text("storage_key").notNull(),
+    proxyKey: text("proxy_key"),
     posterKey: text("poster_key"),
     spriteKey: text("sprite_key"),
     s3UploadId: text("s3_upload_id"),

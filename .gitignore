@@ -5,6 +5,7 @@ out/
 .env.local
 .env.*.local
 .local-storage/
+.clipdeck-cache/
 coverage/
 *.tsbuildinfo
 next-env.d.ts

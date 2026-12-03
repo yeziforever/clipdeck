@@ -102,6 +102,7 @@ export default function ReviewAssetPage() {
             id: string;
             versionNumber: number;
             videoUrl: string | null;
+            proxyUrl?: string | null;
             posterUrl: string | null;
             spriteUrl: string | null;
             sizeBytes: number;
@@ -145,6 +146,7 @@ export default function ReviewAssetPage() {
             id: v.id,
             versionNumber: v.versionNumber,
             videoUrl: v.videoUrl ?? "",
+            proxyUrl: v.proxyUrl ?? null,
             posterUrl: v.posterUrl ?? "",
             spriteUrl: v.spriteUrl ?? "",
             sizeBytes: v.sizeBytes,

@@ -572,6 +572,14 @@ export function ReviewPlayer({
     }
   }, [version.id, workspaceIdParam, showToast]);
 
+  const pendingRestoreRef = useRef<{ time: number; playing: boolean } | null>(
+    null
+  );
+  const activeVideoSrc =
+    qualityMode === "original"
+      ? version.videoUrl
+      : version.proxyUrl || version.videoUrl;
+
   const fpsNumeric = version.fpsDen > 0 ? version.fpsNum / version.fpsDen : 30;
   const fpsLabel = `${Number.isInteger(fpsNumeric) ? fpsNumeric : fpsNumeric.toFixed(2)} fps`;
   const qualityHeight = Math.min(
@@ -744,10 +752,10 @@ export function ReviewPlayer({
               <>
                 <video
                   ref={videoRef}
-                  src={version.videoUrl}
+                  src={activeVideoSrc}
                   poster={version.posterUrl || undefined}
                   playsInline
-                  preload="metadata"
+                  preload="auto"
                   onClick={tool === "select" ? handleTogglePlay : undefined}
                   onLoadedMetadata={(e) => {
                     const el = e.currentTarget;
@@ -757,6 +765,17 @@ export function ReviewPlayer({
                       height: el.videoHeight || version.height,
                     });
                     setMediaError(null);
+                    if (pendingRestoreRef.current) {
+                      const { time, playing } = pendingRestoreRef.current;
+                      pendingRestoreRef.current = null;
+                      el.currentTime = Math.min(
+                        el.duration || time,
+                        Math.max(0, time)
+                      );
+                      if (playing) {
+                        void el.play().catch(() => {});
+                      }
+                    }
                   }}
                   onPlay={() => setIsPlaying(true)}
                   onPause={() => setIsPlaying(false)}
@@ -1210,15 +1229,35 @@ export function ReviewPlayer({
                           <DropdownMenu.SubContent className="animate-menu-in z-50 min-w-[168px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl">
                             {(
                               [
-                                { id: "auto", label: `Auto (${qualityLabel})` },
+                                {
+                                  id: "auto",
+                                  label: version.proxyUrl
+                                    ? "Auto (720p Fast Proxy)"
+                                    : `Auto (${qualityLabel})`,
+                                },
                                 { id: "original", label: `Original (${qualityLabel})` },
-                                { id: "720p", label: "720p HD" },
+                                {
+                                  id: "720p",
+                                  label: version.proxyUrl
+                                    ? "720p Fast Proxy"
+                                    : "720p HD",
+                                },
                                 { id: "540p", label: "540p Data Saver" },
                               ] as const
                             ).map((q) => (
                               <DropdownMenu.Item
                                 key={q.id}
                                 onSelect={() => {
+                                  const nextSrc =
+                                    q.id === "original"
+                                      ? version.videoUrl
+                                      : version.proxyUrl || version.videoUrl;
+                                  if (nextSrc !== activeVideoSrc && videoRef.current) {
+                                    pendingRestoreRef.current = {
+                                      time: videoRef.current.currentTime || 0,
+                                      playing: !videoRef.current.paused,
+                                    };
+                                  }
                                   setQualityMode(q.id);
                                   showToast(`Quality set to ${q.label}`);
                                 }}

@@ -229,18 +229,18 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenUploadModal}
-            className="flex h-9 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 text-[13px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-md bg-cta px-3.5 text-[13px] font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
           >
-            <Plus className="h-4 w-4 text-text-secondary" />
+            <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Upload</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenShareModal}
-            className="flex h-9 items-center gap-1.5 rounded-md bg-cta px-3.5 text-[13px] font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
+            className="flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 text-[13px] font-medium text-text-primary transition-colors hover:bg-surface-hover"
           >
-            <Share2 className="h-4 w-4" />
+            <Share2 className="h-4 w-4 text-text-secondary" />
             Share
           </button>
 

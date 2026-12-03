@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Globe } from "lucide-react";
 import type { MockComment } from "@/lib/mock/data";
 import {
@@ -45,6 +45,31 @@ export function TimelineScrubber({
   onSelectComment,
 }: TimelineScrubberProps) {
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const cancelClose = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const openPinPopover = (id: string) => {
+    cancelClose();
+    setHoveredPinId(id);
+  };
+
+  const scheduleClosePopover = () => {
+    cancelClose();
+    closeTimerRef.current = window.setTimeout(() => {
+      setHoveredPinId(null);
+      closeTimerRef.current = null;
+    }, 220);
+  };
+
+  useEffect(() => {
+    return () => cancelClose();
+  }, []);
 
   const safeDuration = durationSec > 0 ? durationSec : 1;
   const progressPct = Math.min(
@@ -92,14 +117,20 @@ export function TimelineScrubber({
 
   return (
     <div className="relative px-3 pt-1">
-      {/* Hover Comment Preview Card Popover (Frame.io 1:1) */}
+      {/* Clickable Hover Comment Preview Card Popover (Frame.io 1:1) */}
       {showPins && hoveredComment ? (
-        <div
-          role="tooltip"
+        <button
+          type="button"
+          onMouseEnter={cancelClose}
+          onMouseLeave={scheduleClosePopover}
+          onClick={() => {
+            onSelectComment(hoveredComment);
+            setHoveredPinId(null);
+          }}
           style={{
             left: `clamp(160px, ${hoveredPct}%, calc(100% - 160px))`,
           }}
-          className="animate-menu-in pointer-events-none absolute bottom-full z-30 mb-2.5 w-[310px] -translate-x-1/2 rounded-xl border border-border-strong bg-surface p-3.5 shadow-2xl"
+          className="animate-menu-in absolute bottom-full z-30 mb-2 w-[310px] -translate-x-1/2 cursor-pointer rounded-xl border border-border-strong bg-surface p-3.5 text-left shadow-2xl transition-colors hover:border-accent"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
@@ -133,7 +164,7 @@ export function TimelineScrubber({
             </span>
             {hoveredComment.body}
           </p>
-        </div>
+        </button>
       ) : null}
 
       {/* Razor-Clean Scrub Track Flush at Top Edge */}
@@ -222,10 +253,8 @@ export function TimelineScrubber({
                 key={comment.id}
                 type="button"
                 onClick={() => onSelectComment(comment)}
-                onMouseEnter={() => setHoveredPinId(comment.id)}
-                onMouseLeave={() =>
-                  setHoveredPinId((prev) => (prev === comment.id ? null : prev))
-                }
+                onMouseEnter={() => openPinPopover(comment.id)}
+                onMouseLeave={scheduleClosePopover}
                 aria-label={`Jump to comment by ${comment.authorName}`}
                 style={{ left: `${pct}%` }}
                 className={`pointer-events-auto absolute top-0 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full border text-[9px] font-bold shadow-sm transition-transform duration-150 hover:z-20 hover:scale-125 ${

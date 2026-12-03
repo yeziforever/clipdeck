@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   ArrowDownWideNarrow,
@@ -8,8 +9,11 @@ import {
   Circle,
   Copy,
   Download,
+  ExternalLink,
+  FileText,
   Globe,
   ListFilter,
+  Loader2,
   MoreHorizontal,
   Paperclip,
   PenTool,
@@ -90,6 +94,34 @@ const STATUS_LABELS: Record<ReviewStatus, string> = {
   approved: "Approved",
 };
 
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024; // 5 MiB
+
+interface CommentAttachment {
+  kind: "image" | "pdf";
+  name: string;
+  url: string;
+}
+
+const ATTACHMENT_TOKEN_RE = /\[\[att:(image|pdf)\|([^|\]]+)\|([^\]]+)\]\]/g;
+
+function parseCommentBody(raw: string): {
+  text: string;
+  attachments: CommentAttachment[];
+} {
+  const attachments: CommentAttachment[] = [];
+  const text = raw
+    .replace(ATTACHMENT_TOKEN_RE, (_match, kind, name, url) => {
+      attachments.push({
+        kind: kind === "pdf" ? "pdf" : "image",
+        name: String(name),
+        url: String(url),
+      });
+      return "";
+    })
+    .trim();
+  return { text, attachments };
+}
+
 export function CommentSidebar({
   assetTitle = "ClipDeck",
   fieldMeta,
@@ -121,11 +153,68 @@ export function CommentSidebar({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [pinTimestamp, setPinTimestamp] = useState(true);
+  const [pendingAttachment, setPendingAttachment] =
+    useState<CommentAttachment | null>(null);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<{
+    url: string;
+    name: string;
+  } | null>(null);
   const [reactionsByComment, setReactionsByComment] = useState<
     Record<string, Record<string, number>>
   >({});
   const [formError, setFormError] = useState<string | null>(null);
   const attachInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleAttachmentFileChange = async (file: File) => {
+    setFormError(null);
+    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    const isImg = file.type.startsWith("image/");
+    if (!isPdf && !isImg) {
+      setFormError("Only photos (PNG, JPG, WebP, GIF) and PDFs are supported.");
+      return;
+    }
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      setFormError("Attachment must be 5 MB or smaller.");
+      return;
+    }
+
+    setUploadingAttachment(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/uploads/attachment", {
+        method: "POST",
+        body: fd,
+      });
+      if (res.ok) {
+        const data = (await res.json()) as CommentAttachment;
+        setPendingAttachment(data);
+        return;
+      }
+      if (res.status === 401) {
+        // Demo/guest fallback: local browser preview URL
+        const localUrl = URL.createObjectURL(file);
+        setPendingAttachment({
+          kind: isPdf ? "pdf" : "image",
+          name: file.name,
+          url: localUrl,
+        });
+        return;
+      }
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      setFormError(err.error ?? "Failed to upload attachment.");
+    } catch {
+      const localUrl = URL.createObjectURL(file);
+      setPendingAttachment({
+        kind: isPdf ? "pdf" : "image",
+        name: file.name,
+        url: localUrl,
+      });
+    } finally {
+      setUploadingAttachment(false);
+    }
+  };
 
   const QUICK_EMOJIS = ["👍", "❤️", "🔥", "👀", "🎉", "✅", "🎬", "✂️"] as const;
 
@@ -181,10 +270,18 @@ export function CommentSidebar({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploadingAttachment) return;
     const isReply = replyTo !== null;
     const includeTimecode = !isReply && pinTimestamp;
+    const attachmentToken = pendingAttachment
+      ? `[[att:${pendingAttachment.kind}|${pendingAttachment.name.replace(/[|\]]/g, "_")}|${pendingAttachment.url}]]`
+      : "";
+    const composedBody = [body.trim(), attachmentToken]
+      .filter(Boolean)
+      .join("\n");
+
     const payload = {
-      body,
+      body: composedBody,
       parentId: replyTo ? replyTo.id : null,
       timecodeMs: includeTimecode ? Math.round(currentTimeSec * 1000) : null,
       frameNumber: includeTimecode && !isVfr ? currentFrame : null,
@@ -210,6 +307,7 @@ export function CommentSidebar({
       shapes: isReply ? [] : draftShapes,
     });
     setBody("");
+    setPendingAttachment(null);
     setReplyTo(null);
   };
 
@@ -540,32 +638,92 @@ export function CommentSidebar({
                       </div>
                     </div>
 
-                    {/* Inline Timecode Pill + Flowing Comment Body */}
+                    {/* Inline Timecode Pill + Flowing Comment Body + Real Attachments */}
                     <div className="mt-2 pl-9">
-                      <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-text-primary">
-                        {tcLabel ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onSelectComment(comment);
-                            }}
-                            className="mr-1.5 inline-block rounded bg-accent-soft px-1.5 py-0.5 align-baseline text-xs font-semibold tabular-nums text-accent transition-opacity hover:opacity-85"
-                          >
-                            {tcLabel}
-                          </button>
-                        ) : null}
-                        {comment.annotationJson ? (
-                          <span
-                            title="Includes frame annotation"
-                            className="mr-1.5 inline-flex items-center gap-0.5 align-baseline text-xs text-accent"
-                          >
-                            <PenTool className="h-3 w-3" />
-                            {comment.annotationJson.shapes.length}
-                          </span>
-                        ) : null}
-                        {comment.body}
-                      </p>
+                      {(() => {
+                        const { text, attachments } = parseCommentBody(
+                          comment.body
+                        );
+                        return (
+                          <>
+                            <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-text-primary">
+                              {tcLabel ? (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onSelectComment(comment);
+                                  }}
+                                  className="mr-1.5 inline-block rounded bg-accent-soft px-1.5 py-0.5 align-baseline text-xs font-semibold tabular-nums text-accent transition-opacity hover:opacity-85"
+                                >
+                                  {tcLabel}
+                                </button>
+                              ) : null}
+                              {comment.annotationJson ? (
+                                <span
+                                  title="Includes frame annotation"
+                                  className="mr-1.5 inline-flex items-center gap-0.5 align-baseline text-xs text-accent"
+                                >
+                                  <PenTool className="h-3 w-3" />
+                                  {comment.annotationJson.shapes.length}
+                                </span>
+                              ) : null}
+                              {text}
+                            </p>
+
+                            {attachments.length > 0 ? (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="mt-2 space-y-2"
+                              >
+                                {attachments.map((att, attIdx) =>
+                                  att.kind === "image" ? (
+                                    <button
+                                      key={`${att.url}-${attIdx}`}
+                                      type="button"
+                                      onClick={() =>
+                                        setLightboxImage({
+                                          url: att.url,
+                                          name: att.name,
+                                        })
+                                      }
+                                      className="group/img block overflow-hidden rounded-lg border border-border-subtle bg-canvas transition-colors hover:border-border-strong"
+                                    >
+                                      <img
+                                        src={att.url}
+                                        alt={att.name}
+                                        className="max-h-40 w-full object-cover transition-transform duration-200 group-hover/img:scale-[1.02]"
+                                      />
+                                      <div className="flex items-center justify-between px-2 py-1 text-[11px] text-text-secondary">
+                                        <span className="truncate">
+                                          {att.name}
+                                        </span>
+                                        <ExternalLink className="h-3 w-3 shrink-0 text-text-muted" />
+                                      </div>
+                                    </button>
+                                  ) : (
+                                    <a
+                                      key={`${att.url}-${attIdx}`}
+                                      href={att.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-canvas px-2.5 py-2 text-xs text-text-primary transition-colors hover:border-border-strong hover:bg-surface-hover"
+                                    >
+                                      <span className="flex min-w-0 items-center gap-2">
+                                        <FileText className="h-4 w-4 shrink-0 text-accent" />
+                                        <span className="truncate font-medium">
+                                          {att.name}
+                                        </span>
+                                      </span>
+                                      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                                    </a>
+                                  )
+                                )}
+                              </div>
+                            ) : null}
+                          </>
+                        );
+                      })()}
 
                       {/* Reactions Row */}
                       {Object.keys(reactionsByComment[comment.id] ?? {}).length >
@@ -795,25 +953,57 @@ export function CommentSidebar({
                 />
               </div>
 
+              {/* Pending Photo / PDF Attachment Preview Chip */}
+              {uploadingAttachment ? (
+                <div className="mt-2 flex items-center gap-2 rounded-lg border border-border-subtle bg-canvas px-2.5 py-1.5 text-xs text-text-secondary">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
+                  <span>Uploading attachment…</span>
+                </div>
+              ) : pendingAttachment ? (
+                <div className="animate-menu-in mt-2 flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-canvas p-1.5 pr-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {pendingAttachment.kind === "image" ? (
+                      <img
+                        src={pendingAttachment.url}
+                        alt={pendingAttachment.name}
+                        className="h-9 w-9 shrink-0 rounded object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-surface text-accent">
+                        <FileText className="h-4 w-4" />
+                      </span>
+                    )}
+                    <span className="truncate text-xs font-medium text-text-primary">
+                      {pendingAttachment.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPendingAttachment(null)}
+                    aria-label="Remove attachment"
+                    className="rounded p-1 text-text-muted hover:bg-surface hover:text-text-primary"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : null}
+
               {formError ? (
-                <p role="alert" className="mt-1 text-xs text-danger-fg">
+                <p role="alert" className="mt-1.5 text-xs text-danger-fg">
                   {formError}
                 </p>
               ) : null}
 
-              {/* Hidden file picker for reference attachment */}
+              {/* Hidden file picker for photo (max 5MB) or PDF attachment */}
               <input
                 ref={attachInputRef}
                 type="file"
+                accept="image/*,application/pdf,.pdf"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (file) {
-                    setBody((prev) =>
-                      prev ? `${prev} [Attachment: ${file.name}]` : `[Attachment: ${file.name}] `
-                    );
-                  }
                   e.target.value = "";
+                  if (file) void handleAttachmentFileChange(file);
                 }}
               />
 
@@ -933,6 +1123,41 @@ export function CommentSidebar({
           </form>
         </>
       )}
+
+      {/* Full-Size Photo Attachment Lightbox */}
+      <Dialog.Root
+        open={lightboxImage !== null}
+        onOpenChange={(open) => {
+          if (!open) setLightboxImage(null);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className="animate-overlay-in fixed inset-0 z-50 bg-canvas/85 backdrop-blur-xs" />
+          <Dialog.Content className="animate-dialog-in fixed left-1/2 top-1/2 z-50 max-h-[90vh] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-border-strong bg-sidebar p-3 shadow-2xl focus:outline-none">
+            <div className="mb-2 flex items-center justify-between gap-4">
+              <Dialog.Title className="truncate text-xs font-semibold text-text-primary">
+                {lightboxImage?.name ?? "Attachment"}
+              </Dialog.Title>
+              <Dialog.Close asChild>
+                <button
+                  type="button"
+                  aria-label="Close image preview"
+                  className="rounded-md p-1 text-text-secondary hover:bg-surface hover:text-text-primary"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </Dialog.Close>
+            </div>
+            {lightboxImage ? (
+              <img
+                src={lightboxImage.url}
+                alt={lightboxImage.name}
+                className="max-h-[80vh] max-w-[84vw] rounded-lg object-contain"
+              />
+            ) : null}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </aside>
   );
 }

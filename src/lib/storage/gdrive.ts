@@ -419,7 +419,7 @@ export class GoogleDriveStorageProvider implements StorageProvider {
     const isCacheableStatic =
       params.kind === "poster" || params.kind === "sprite";
     const ttl =
-      params.expiresInSeconds ?? (isCacheableStatic ? 7_200 : 3_600);
+      params.expiresInSeconds ?? (isCacheableStatic ? 86_400 : 14_400);
     const anchorMs = isCacheableStatic
       ? floorToTwoHourWindow().getTime()
       : Date.now();

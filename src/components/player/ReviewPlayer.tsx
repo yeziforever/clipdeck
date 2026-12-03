@@ -145,6 +145,10 @@ export function ReviewPlayer({
   const theatreRef = useRef<HTMLDivElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [qualityMode, setQualityMode] = useState<
+    "auto" | "original" | "720p" | "540p"
+  >("auto");
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [durationSec, setDurationSec] = useState(3);
@@ -324,8 +328,27 @@ export function ReviewPlayer({
   const handleToggleMute = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
-    video.muted = !video.muted;
-    setIsMuted(video.muted);
+    if (video.muted || video.volume === 0) {
+      video.muted = false;
+      const restored = volume > 0 ? volume : 0.8;
+      video.volume = restored;
+      setVolume(restored);
+      setIsMuted(false);
+    } else {
+      video.muted = true;
+      setIsMuted(true);
+    }
+  }, [volume]);
+
+  const handleVolumeChange = useCallback((nextVol: number) => {
+    const clamped = Math.min(1, Math.max(0, nextVol));
+    setVolume(clamped);
+    const video = videoRef.current;
+    if (video) {
+      video.volume = clamped;
+      video.muted = clamped === 0;
+    }
+    setIsMuted(clamped === 0);
   }, []);
 
   const handleToggleFullscreen = useCallback(() => {
@@ -992,18 +1015,33 @@ export function ReviewPlayer({
                   ))}
                 </select>
 
-                <button
-                  type="button"
-                  onClick={handleToggleMute}
-                  aria-label={isMuted ? "Unmute" : "Mute"}
-                  className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
-                >
-                  {isMuted ? (
-                    <VolumeX className="h-4 w-4" />
-                  ) : (
-                    <Volume2 className="h-4 w-4" />
-                  )}
-                </button>
+                {/* Volume Mute + Smooth Hover-Expanding Volume Slider */}
+                <div className="group/vol flex items-center gap-1 rounded-md pr-1 transition-colors hover:bg-surface">
+                  <button
+                    type="button"
+                    onClick={handleToggleMute}
+                    aria-label={isMuted ? "Unmute" : "Mute"}
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:text-text-primary"
+                  >
+                    {isMuted || volume === 0 ? (
+                      <VolumeX className="h-4 w-4" />
+                    ) : (
+                      <Volume2 className="h-4 w-4" />
+                    )}
+                  </button>
+                  <div className="flex w-16 items-center overflow-hidden transition-[width,opacity] duration-200 sm:w-20">
+                    <input
+                      type="range"
+                      aria-label="Volume"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={isMuted ? 0 : volume}
+                      onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                      className="h-1 w-full cursor-pointer accent-accent"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Center: Crisp Frame Step + Timecode */}
@@ -1142,7 +1180,7 @@ export function ReviewPlayer({
                     >
                       <Settings className="h-4 w-4" />
                       <span className="pointer-events-none absolute -right-0.5 top-0.5 rounded bg-cta px-1 py-[1px] text-[8px] font-bold leading-none text-cta-ink">
-                        HD
+                        {qualityMode === "540p" ? "SD" : "HD"}
                       </span>
                     </button>
                   </DropdownMenu.Trigger>
@@ -1153,16 +1191,48 @@ export function ReviewPlayer({
                       sideOffset={8}
                       className="animate-menu-in z-50 min-w-[228px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
                     >
-                      {/* Quality */}
-                      <div className="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs text-text-primary">
-                        <span className="flex items-center gap-2">
-                          <Play className="h-3.5 w-3.5 text-text-secondary" />
-                          Quality
-                        </span>
-                        <span className="text-[11px] font-semibold text-text-secondary">
-                          {qualityLabel}
-                        </span>
-                      </div>
+                      {/* Selectable Quality Submenu */}
+                      <DropdownMenu.Sub>
+                        <DropdownMenu.SubTrigger className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover">
+                          <span className="flex items-center gap-2">
+                            <Play className="h-3.5 w-3.5 text-text-secondary" />
+                            Quality
+                          </span>
+                          <span className="text-[11px] font-semibold text-text-secondary">
+                            {qualityMode === "auto"
+                              ? `Auto (${qualityLabel})`
+                              : qualityMode === "original"
+                                ? qualityLabel
+                                : qualityMode}
+                          </span>
+                        </DropdownMenu.SubTrigger>
+                        <DropdownMenu.Portal>
+                          <DropdownMenu.SubContent className="animate-menu-in z-50 min-w-[168px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl">
+                            {(
+                              [
+                                { id: "auto", label: `Auto (${qualityLabel})` },
+                                { id: "original", label: `Original (${qualityLabel})` },
+                                { id: "720p", label: "720p HD" },
+                                { id: "540p", label: "540p Data Saver" },
+                              ] as const
+                            ).map((q) => (
+                              <DropdownMenu.Item
+                                key={q.id}
+                                onSelect={() => {
+                                  setQualityMode(q.id);
+                                  showToast(`Quality set to ${q.label}`);
+                                }}
+                                className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                              >
+                                <span>{q.label}</span>
+                                {qualityMode === q.id ? (
+                                  <Check className="h-3.5 w-3.5 text-accent" />
+                                ) : null}
+                              </DropdownMenu.Item>
+                            ))}
+                          </DropdownMenu.SubContent>
+                        </DropdownMenu.Portal>
+                      </DropdownMenu.Sub>
 
                       <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
 

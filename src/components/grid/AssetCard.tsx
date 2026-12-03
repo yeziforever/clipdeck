@@ -73,6 +73,7 @@ export function AssetCard({
   const [scrubFraction, setScrubFraction] = useState<number | null>(null);
   const [spriteLoaded, setSpriteLoaded] = useState(false);
   const [spriteRows, setSpriteRows] = useState(DEFAULT_SPRITE_ROWS);
+  const [posterFailed, setPosterFailed] = useState(false);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastSeekAtRef = useRef(0);
 
@@ -188,26 +189,31 @@ export function AssetCard({
             />
           ) : !activeVersion.spriteUrl &&
             activeVersion.videoUrl &&
-            (scrubFraction !== null || !activeVersion.posterUrl) ? (
+            (scrubFraction !== null || !activeVersion.posterUrl || posterFailed) ? (
             <video
               ref={previewVideoRef}
               src={
-                activeVersion.posterUrl
+                activeVersion.posterUrl && !posterFailed
                   ? activeVersion.videoUrl
                   : `${activeVersion.videoUrl}#t=1`
               }
-              poster={activeVersion.posterUrl || undefined}
+              poster={
+                activeVersion.posterUrl && !posterFailed
+                  ? activeVersion.posterUrl
+                  : undefined
+              }
               preload="metadata"
               muted
               playsInline
               aria-label={asset.title}
               className="pointer-events-none h-full w-full object-contain"
             />
-          ) : activeVersion.posterUrl ? (
+          ) : activeVersion.posterUrl && !posterFailed ? (
             <img
               src={activeVersion.posterUrl}
               alt={asset.title}
               loading="lazy"
+              onError={() => setPosterFailed(true)}
               className="h-full w-full object-contain"
             />
           ) : (

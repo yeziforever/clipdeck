@@ -29,7 +29,7 @@ export function ShareModal({
   onCreated,
 }: ShareModalProps) {
   const [requirePassword, setRequirePassword] = useState(true);
-  const [password, setPassword] = useState("mythos2026");
+  const [password, setPassword] = useState("");
   const [allowComments, setAllowComments] = useState(true);
   const [allowDownloads, setAllowDownloads] = useState(false);
   const [expiryPreset, setExpiryPreset] = useState<"never" | "24h" | "7d" | "30d">("7d");

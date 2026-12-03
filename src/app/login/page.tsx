@@ -129,6 +129,11 @@ function LoginForm() {
         }
       }
 
+      const nextPath = searchParams.get("next");
+      if (nextPath && nextPath.startsWith("/")) {
+        router.push(nextPath);
+        return;
+      }
       await navigateToFirstProject();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
@@ -200,7 +205,7 @@ function LoginForm() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Aagaman Mythos"
+                placeholder="Alex Rivera"
                 className="h-9 w-full rounded-md border border-border-subtle bg-surface px-3 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
               />
             </div>

@@ -2,12 +2,13 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { users, workspaceMembers } from "@/db/schema";
+import { users, workspaceMembers, workspaces } from "@/db/schema";
 import { getServerSession } from "@/lib/auth";
 import {
   AuthorizationError,
   requireWorkspacePermission,
 } from "@/lib/auth/rbac";
+import { signHmacPayload } from "@/lib/security/crypto";
 
 const uuidSchema = z.string().uuid();
 const inviteMemberSchema = z.object({
@@ -49,9 +50,31 @@ export async function GET(
       .where(eq(workspaceMembers.workspaceId, workspaceId))
       .orderBy(asc(workspaceMembers.createdAt));
 
+    let invitePath: string | null = null;
+    if (membership.role === "owner") {
+      const [ws] = await db
+        .select({ name: workspaces.name })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1);
+      const secret =
+        process.env.SHARE_SESSION_SECRET ?? "dev-local-storage-signing-secret";
+      const token = signHmacPayload(
+        {
+          op: "workspace_invite",
+          workspaceId,
+          workspaceName: ws?.name ?? "ClipDeck Studio",
+          exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60, // 7 days
+        },
+        secret
+      );
+      invitePath = `/join?token=${encodeURIComponent(token)}`;
+    }
+
     return NextResponse.json({
       members: rows,
       myRole: membership.role,
+      invitePath,
     });
   } catch (err) {
     if (err instanceof AuthorizationError) {

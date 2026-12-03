@@ -124,6 +124,9 @@ export default function ProjectPage() {
   const [myWorkspaceRole, setMyWorkspaceRole] = useState<"owner" | "member">(
     "owner"
   );
+  const [workspaceInvitePath, setWorkspaceInvitePath] = useState<string | null>(
+    null
+  );
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [project, setProject] = useState<MockProject>(
     isLiveUuid
@@ -193,11 +196,13 @@ export default function ProjectPage() {
           data: {
             members?: WorkspaceMemberInfo[];
             myRole?: "owner" | "member";
+            invitePath?: string | null;
           } | null
         ) => {
           if (!cancelled && Array.isArray(data?.members)) {
             setTeamMembers(data.members);
             if (data.myRole) setMyWorkspaceRole(data.myRole);
+            setWorkspaceInvitePath(data.invitePath ?? null);
           }
         }
       )
@@ -1534,6 +1539,7 @@ export default function ProjectPage() {
         }
         members={teamMembers}
         myRole={myWorkspaceRole}
+        invitePath={workspaceInvitePath}
         onAddMember={async (email) => {
           if (!workspaceId) return "No active workspace.";
           const res = await fetch(

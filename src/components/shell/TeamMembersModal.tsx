@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Loader2, Trash2, UserPlus, Users, X } from "lucide-react";
+import { Check, Copy, Link2, Loader2, Trash2, UserPlus, Users, X } from "lucide-react";
 
 export interface WorkspaceMemberInfo {
   userId: string;
@@ -17,6 +17,7 @@ interface TeamMembersModalProps {
   workspaceName: string;
   members: WorkspaceMemberInfo[];
   myRole: "owner" | "member";
+  invitePath?: string | null;
   onAddMember: (email: string) => Promise<string | null>;
   onRemoveMember: (userId: string) => Promise<void>;
 }
@@ -27,10 +28,12 @@ export function TeamMembersModal({
   workspaceName,
   members,
   myRole,
+  invitePath = null,
   onAddMember,
   onRemoveMember,
 }: TeamMembersModalProps) {
   const [email, setEmail] = useState("");
+  const [copiedInvite, setCopiedInvite] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +88,47 @@ export function TeamMembersModal({
               </button>
             </Dialog.Close>
           </div>
+
+          {myRole === "owner" && invitePath ? (
+            <div className="mt-4 rounded-lg border border-border-subtle bg-surface p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+                  <Link2 className="h-3.5 w-3.5 text-accent" />
+                  Editor Invite Link
+                </span>
+                <span className="text-[10px] text-text-muted">Valid 7 days</span>
+              </div>
+              <p className="mt-1 text-[11px] text-text-secondary">
+                Send this link to any editor — opening it adds them directly to{" "}
+                {workspaceName}.
+              </p>
+              <button
+                type="button"
+                onClick={async () => {
+                  const fullUrl =
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}${invitePath}`
+                      : invitePath;
+                  await navigator.clipboard?.writeText(fullUrl).catch(() => {});
+                  setCopiedInvite(true);
+                  window.setTimeout(() => setCopiedInvite(false), 2200);
+                }}
+                className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md bg-cta px-3 text-xs font-semibold text-cta-ink transition-colors hover:bg-cta-hover"
+              >
+                {copiedInvite ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    Invite Link Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Editor Invite Link
+                  </>
+                )}
+              </button>
+            </div>
+          ) : null}
 
           {myRole === "owner" ? (
             <form onSubmit={handleSubmit} className="mt-4 space-y-2">

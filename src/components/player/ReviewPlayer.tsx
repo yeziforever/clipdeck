@@ -416,7 +416,7 @@ export function ReviewPlayer({
     frameNumber: number | null;
     shapes: AnnotationShape[];
   }) => {
-    const authorName = guestMode ? guestName ?? "Guest Reviewer" : "Aagaman Mythos";
+    const authorName = guestMode ? guestName ?? "Guest Reviewer" : "Studio Member";
     const initials = authorName
       .split(/\s+/)
       .map((p) => p[0] ?? "")

@@ -115,13 +115,16 @@ export default function ReviewAssetPage() {
             height: number;
             createdAt: string;
           }>;
+          comments?: ApiCommentRow[];
         };
 
         const activeVersionId =
           data.asset.activeVersionId ?? data.versions[0]?.id ?? "";
 
-        let fetchedComments: MockComment[] = [];
-        if (activeVersionId) {
+        let fetchedComments: MockComment[] = Array.isArray(data.comments)
+          ? data.comments.map(mapApiComment)
+          : [];
+        if (!Array.isArray(data.comments) && activeVersionId) {
           const cRes = await fetch(
             `/api/versions/${activeVersionId}/comments?workspaceId=${encodeURIComponent(workspaceId)}`
           );

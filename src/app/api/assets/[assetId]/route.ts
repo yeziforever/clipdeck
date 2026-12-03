@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -134,7 +134,25 @@ export async function GET(
       })
     );
 
-    return NextResponse.json({ asset, versions: signedVersions });
+    const activeVersionId = asset.activeVersionId ?? versions[0]?.id ?? null;
+    const activeComments = activeVersionId
+      ? await db
+          .select()
+          .from(comments)
+          .where(
+            and(
+              eq(comments.assetVersionId, activeVersionId),
+              eq(comments.workspaceId, workspaceId!)
+            )
+          )
+          .orderBy(asc(comments.createdAt))
+      : [];
+
+    return NextResponse.json({
+      asset,
+      versions: signedVersions,
+      comments: activeComments,
+    });
   } catch (err) {
     if (err instanceof AuthorizationError) {
       return NextResponse.json({ error: err.message }, { status: err.statusCode });

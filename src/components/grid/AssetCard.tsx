@@ -131,6 +131,7 @@ export function AssetCard({
       <div
         className="relative aspect-[4/5] w-full overflow-hidden border-b border-border-subtle bg-media"
         onMouseEnter={() => {
+          router.prefetch(targetHref);
           if (!spriteLoaded && activeVersion.spriteUrl) {
             setSpriteLoaded(true);
             const img = new window.Image();

@@ -85,7 +85,7 @@ export function scheduleLocalSpriteGeneration(params: {
           const fpsVal = (SCRUB_SPRITE_FRAMES / durationSec).toFixed(4);
           const spriteOut = path.join(tmpDir, "sprite-10x6.webp");
 
-          const args: string[] = ["-y", "-v", "error"];
+          const args: string[] = ["-y", "-v", "error", "-threads", "2"];
           if (durationSec >= 20) {
             args.push("-skip_frame", "nokey");
           }
@@ -187,6 +187,8 @@ export function scheduleLocalSpriteGeneration(params: {
               "-y",
               "-v",
               "error",
+              "-threads",
+              "2",
               "-i",
               videoPath,
               "-vf",
@@ -194,7 +196,7 @@ export function scheduleLocalSpriteGeneration(params: {
               "-c:v",
               "libx264",
               "-preset",
-              "veryfast",
+              "superfast",
               "-crf",
               "24",
               "-g",

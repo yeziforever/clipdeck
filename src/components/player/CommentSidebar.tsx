@@ -610,7 +610,7 @@ export function CommentSidebar({
                   <div
                     key={comment.id}
                     onClick={() => onSelectComment(comment)}
-                    className={`animate-card-in group/card cursor-pointer rounded-xl border p-3.5 transition-all duration-150 ${
+                    className={`animate-card-in group/card min-w-0 cursor-pointer overflow-hidden rounded-xl border p-3.5 transition-all duration-150 ${
                       isActive
                         ? "border-border-strong bg-surface-hover shadow-sm"
                         : "border-transparent bg-surface/65 hover:border-border-subtle hover:bg-surface"
@@ -639,14 +639,14 @@ export function CommentSidebar({
                     </div>
 
                     {/* Inline Timecode Pill + Flowing Comment Body + Real Attachments */}
-                    <div className="mt-2 pl-9">
+                    <div className="mt-2 min-w-0 overflow-hidden pl-9">
                       {(() => {
                         const { text, attachments } = parseCommentBody(
                           comment.body
                         );
                         return (
                           <>
-                            <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-text-primary">
+                            <p className="break-words whitespace-pre-wrap text-[13.5px] leading-relaxed text-text-primary">
                               {tcLabel ? (
                                 <button
                                   type="button"
@@ -674,7 +674,7 @@ export function CommentSidebar({
                             {attachments.length > 0 ? (
                               <div
                                 onClick={(e) => e.stopPropagation()}
-                                className="mt-2 space-y-2"
+                                className="mt-2 w-full min-w-0 max-w-full space-y-2"
                               >
                                 {attachments.map((att, attIdx) =>
                                   att.kind === "image" ? (
@@ -687,15 +687,15 @@ export function CommentSidebar({
                                           name: att.name,
                                         })
                                       }
-                                      className="group/img block overflow-hidden rounded-lg border border-border-subtle bg-canvas transition-colors hover:border-border-strong"
+                                      className="group/img block w-full max-w-full overflow-hidden rounded-lg border border-border-subtle bg-canvas text-left transition-colors hover:border-border-strong"
                                     >
                                       <img
                                         src={att.url}
                                         alt={att.name}
-                                        className="max-h-40 w-full object-cover transition-transform duration-200 group-hover/img:scale-[1.02]"
+                                        className="block max-h-40 w-full object-cover transition-transform duration-200 group-hover/img:scale-[1.02]"
                                       />
-                                      <div className="flex items-center justify-between px-2 py-1 text-[11px] text-text-secondary">
-                                        <span className="truncate">
+                                      <div className="flex w-full min-w-0 items-center justify-between gap-2 px-2 py-1 text-[11px] text-text-secondary">
+                                        <span className="min-w-0 flex-1 truncate">
                                           {att.name}
                                         </span>
                                         <ExternalLink className="h-3 w-3 shrink-0 text-text-muted" />
@@ -707,11 +707,11 @@ export function CommentSidebar({
                                       href={att.url}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="flex items-center justify-between gap-2 rounded-lg border border-border-subtle bg-canvas px-2.5 py-2 text-xs text-text-primary transition-colors hover:border-border-strong hover:bg-surface-hover"
+                                      className="flex w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-lg border border-border-subtle bg-canvas px-2.5 py-2 text-xs text-text-primary transition-colors hover:border-border-strong hover:bg-surface-hover"
                                     >
-                                      <span className="flex min-w-0 items-center gap-2">
+                                      <span className="flex min-w-0 flex-1 items-center gap-2">
                                         <FileText className="h-4 w-4 shrink-0 text-accent" />
-                                        <span className="truncate font-medium">
+                                        <span className="min-w-0 flex-1 truncate font-medium">
                                           {att.name}
                                         </span>
                                       </span>

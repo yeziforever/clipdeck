@@ -74,6 +74,7 @@ export function AssetCard({
   const [spriteLoaded, setSpriteLoaded] = useState(false);
   const [spriteRows, setSpriteRows] = useState(DEFAULT_SPRITE_ROWS);
   const [posterFailed, setPosterFailed] = useState(false);
+  const [videoFrameReady, setVideoFrameReady] = useState(false);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastSeekAtRef = useRef(0);
 
@@ -165,12 +166,15 @@ export function AssetCard({
             }
           }
         }}
-        onMouseLeave={() => setScrubFraction(null)}
+        onMouseLeave={() => {
+          setScrubFraction(null);
+          setVideoFrameReady(false);
+        }}
       >
         <Link
           href={reviewHref ?? `/review/${asset.id}`}
           aria-label={`Open ${asset.title} in review player`}
-          className="flex h-full w-full items-center justify-center"
+          className="relative flex h-full w-full items-center justify-center"
         >
           {scrubFraction !== null && spriteLoaded && activeVersion.spriteUrl ? (
             <div
@@ -187,40 +191,51 @@ export function AssetCard({
                 backgroundRepeat: "no-repeat",
               }}
             />
-          ) : !activeVersion.spriteUrl &&
-            activeVersion.videoUrl &&
-            (scrubFraction !== null || !activeVersion.posterUrl || posterFailed) ? (
-            <video
-              ref={previewVideoRef}
-              src={
-                activeVersion.posterUrl && !posterFailed
-                  ? activeVersion.videoUrl
-                  : `${activeVersion.videoUrl}#t=1`
-              }
-              poster={
-                activeVersion.posterUrl && !posterFailed
-                  ? activeVersion.posterUrl
-                  : undefined
-              }
-              preload="metadata"
-              muted
-              playsInline
-              aria-label={asset.title}
-              className="pointer-events-none h-full w-full object-contain"
-            />
-          ) : activeVersion.posterUrl && !posterFailed ? (
-            <img
-              src={activeVersion.posterUrl}
-              alt={asset.title}
-              loading="lazy"
-              onError={() => setPosterFailed(true)}
-              className="h-full w-full object-contain"
-            />
           ) : (
-            <div className="flex flex-col items-center gap-1.5 text-text-muted">
-              <Film className="h-7 w-7 opacity-60" />
-              <span className="font-mono text-[10px]">MP4 Ready</span>
-            </div>
+            <>
+              {/* Base poster image stays visible so hover-scrubbing never flashes black while Range 206 buffers */}
+              {activeVersion.posterUrl && !posterFailed ? (
+                <img
+                  src={activeVersion.posterUrl}
+                  alt={asset.title}
+                  loading="lazy"
+                  onError={() => setPosterFailed(true)}
+                  className="h-full w-full object-contain"
+                />
+              ) : !activeVersion.videoUrl ? (
+                <div className="flex flex-col items-center gap-1.5 text-text-muted">
+                  <Film className="h-7 w-7 opacity-60" />
+                  <span className="font-mono text-[10px]">MP4 Ready</span>
+                </div>
+              ) : null}
+
+              {/* Live video hover-scrub overlay (or fallback when poster is absent/failed) */}
+              {!activeVersion.spriteUrl &&
+              activeVersion.videoUrl &&
+              (scrubFraction !== null ||
+                !activeVersion.posterUrl ||
+                posterFailed) ? (
+                <video
+                  ref={previewVideoRef}
+                  src={
+                    activeVersion.posterUrl && !posterFailed
+                      ? activeVersion.videoUrl
+                      : `${activeVersion.videoUrl}#t=2`
+                  }
+                  preload="metadata"
+                  muted
+                  playsInline
+                  onLoadedData={() => setVideoFrameReady(true)}
+                  onSeeked={() => setVideoFrameReady(true)}
+                  aria-label={asset.title}
+                  className={`pointer-events-none absolute inset-0 h-full w-full object-contain transition-opacity duration-150 ${
+                    videoFrameReady || !activeVersion.posterUrl || posterFailed
+                      ? "opacity-100"
+                      : "opacity-0"
+                  }`}
+                />
+              ) : null}
+            </>
           )}
         </Link>
 

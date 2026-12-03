@@ -73,7 +73,7 @@ export async function POST(
     }
 
     const ext = contentType.includes("jpeg") ? "jpg" : "webp";
-    const posterKey = `workspaces/${workspaceId}/versions/${versionId}/poster.${ext}`;
+    const posterKey = `workspaces/${workspaceId}/versions/${versionId}/poster-${Date.now()}.${ext}`;
 
     const storage = getStorageProvider();
     await storage.putObject({
@@ -87,6 +87,10 @@ export async function POST(
       .update(assetVersions)
       .set({ posterKey })
       .where(eq(assetVersions.id, versionId));
+
+    if (version.posterKey && version.posterKey !== posterKey) {
+      void storage.deleteObjects([version.posterKey]).catch(() => undefined);
+    }
 
     return NextResponse.json({ posterKey });
   } catch (err) {

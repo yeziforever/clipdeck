@@ -6,6 +6,7 @@ import { getDb, schema } from "@/db";
 let cachedAuth: ReturnType<typeof createAuth> | null = null;
 
 function createAuth() {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   return betterAuth({
     database: drizzleAdapter(getDb(), {
       provider: "pg",
@@ -19,7 +20,13 @@ function createAuth() {
     secret:
       process.env.BETTER_AUTH_SECRET ??
       "dev-only-insecure-secret-change-in-production-32b",
-    baseURL: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+    baseURL: appUrl,
+    trustedOrigins: [
+      appUrl,
+      "http://localhost:3000",
+      "https://*.hf.space",
+      "https://huggingface.co",
+    ],
     emailAndPassword: {
       enabled: true,
       autoSignIn: true,

@@ -588,6 +588,41 @@ export class GoogleDriveStorageProvider implements StorageProvider {
     }
   }
 
+  /**
+   * Deletes any remaining Drive files whose sanitized name starts with `keyPrefix`
+   * (e.g. `workspaces/<wsId>/versions/<versionId>/`) so no superseded posters or
+   * derived artifacts can ever be orphaned after permanent asset deletion.
+   */
+  async deleteByPrefix(keyPrefix: string): Promise<void> {
+    const safePrefix = assertSafeKey(keyPrefix).replace(/\//g, "__");
+    const token = await this.getAccessToken();
+    const escaped = safePrefix.replace(/'/g, "\\'");
+    const folderClause = this.folderId ? ` and '${this.folderId}' in parents` : "";
+    const q = `name contains '${escaped}'${folderClause} and trashed = false`;
+    const url = new URL("https://www.googleapis.com/drive/v3/files");
+    url.searchParams.set("q", q);
+    url.searchParams.set("fields", "files(id,name)");
+    url.searchParams.set("pageSize", "100");
+
+    const res = await fetch(url.toString(), {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      files?: Array<{ id: string; name?: string }>;
+    };
+    for (const f of data.files ?? []) {
+      if (!f.name?.startsWith(safePrefix)) continue;
+      await fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      ).catch(() => {});
+    }
+  }
+
   async fetchObjectStream(
     key: string,
     rangeHeader: string | null

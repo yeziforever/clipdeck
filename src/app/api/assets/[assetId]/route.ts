@@ -16,7 +16,7 @@ import {
   updateAsset,
 } from "@/lib/review/service";
 import { scheduleLocalSpriteGeneration } from "@/lib/media/sprite-generator";
-import { getStorageProvider } from "@/lib/storage";
+import { getStorageProvider, GoogleDriveStorageProvider } from "@/lib/storage";
 
 const uuidSchema = z.string().uuid();
 
@@ -283,9 +283,18 @@ export async function DELETE(
         }
       }
 
-      if (keys.length > 0) {
+      if (keys.length > 0 || versionIds.length > 0) {
         const storage = getStorageProvider();
-        await storage.deleteObjects(keys).catch(() => {});
+        if (keys.length > 0) {
+          await storage.deleteObjects(keys).catch(() => {});
+        }
+        if (storage instanceof GoogleDriveStorageProvider) {
+          for (const vId of versionIds) {
+            await storage
+              .deleteByPrefix(`workspaces/${workspaceId}/versions/${vId}/`)
+              .catch(() => {});
+          }
+        }
       }
 
       await db

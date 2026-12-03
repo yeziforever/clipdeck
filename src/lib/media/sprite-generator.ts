@@ -123,47 +123,54 @@ export function scheduleLocalSpriteGeneration(params: {
         }
       }
 
-      // Stage 2: Backfill a crisp poster if missing
+      // Stage 2: Backfill a crisp poster ONLY if the client hasn't uploaded one yet
       if (!params.hasPoster) {
         try {
-          const posterOut = path.join(tmpDir, "poster.webp");
-          const seekSec = Math.min(Math.max(2, durationSec * 0.15), Math.max(0.2, durationSec - 0.2)).toFixed(2);
-          await execFileAsync(
-            "ffmpeg",
-            [
-              "-y",
-              "-v",
-              "error",
-              "-ss",
-              seekSec,
-              "-i",
-              videoPath,
-              "-frames:v",
-              "1",
-              "-vf",
-              "scale=640:-2",
-              "-c:v",
-              "libwebp",
-              "-q:v",
-              "82",
-              posterOut,
-            ],
-            { timeout: 30_000 }
-          );
+          const [freshVersion] = await db
+            .select({ posterKey: assetVersions.posterKey })
+            .from(assetVersions)
+            .where(eq(assetVersions.id, params.versionId))
+            .limit(1);
+          if (!freshVersion?.posterKey) {
+            const posterOut = path.join(tmpDir, "poster.webp");
+            const seekSec = Math.min(Math.max(2, durationSec * 0.15), Math.max(0.2, durationSec - 0.2)).toFixed(2);
+            await execFileAsync(
+              "ffmpeg",
+              [
+                "-y",
+                "-v",
+                "error",
+                "-ss",
+                seekSec,
+                "-i",
+                videoPath,
+                "-frames:v",
+                "1",
+                "-vf",
+                "scale=640:-2",
+                "-c:v",
+                "libwebp",
+                "-q:v",
+                "82",
+                posterOut,
+              ],
+              { timeout: 30_000 }
+            );
 
-          const posterBytes = await readFile(posterOut);
-          if (posterBytes.byteLength > 0) {
-            const posterKey = `workspaces/${params.workspaceId}/versions/${params.versionId}/poster-${Date.now()}.webp`;
-            await storage.putObject({
-              key: posterKey,
-              body: posterBytes,
-              contentType: "image/webp",
-              cacheControl: "public, max-age=31536000, immutable",
-            });
-            await db
-              .update(assetVersions)
-              .set({ posterKey })
-              .where(eq(assetVersions.id, params.versionId));
+            const posterBytes = await readFile(posterOut);
+            if (posterBytes.byteLength > 0) {
+              const posterKey = `workspaces/${params.workspaceId}/versions/${params.versionId}/poster-${Date.now()}.webp`;
+              await storage.putObject({
+                key: posterKey,
+                body: posterBytes,
+                contentType: "image/webp",
+                cacheControl: "public, max-age=31536000, immutable",
+              });
+              await db
+                .update(assetVersions)
+                .set({ posterKey })
+                .where(eq(assetVersions.id, params.versionId));
+            }
           }
         } catch {
           // Non-fatal

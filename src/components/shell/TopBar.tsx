@@ -55,11 +55,13 @@ interface TopBarProps {
   appearance?: GridAppearance;
   visibleFields?: VisibleCardFields;
   notifications?: ActivityNotification[];
+  userName?: string | null;
   shortcutsOpen?: boolean;
   onShortcutsOpenChange?: (open: boolean) => void;
   onToggleSidebar: () => void;
   onSelectProject?: (projectId: string) => void;
   onCreateProject?: () => void;
+  onEditDisplayName?: () => void;
   onSignOut?: () => void;
   onSearchChange: (q: string) => void;
   onStatusFilterChange: (status: ReviewStatus | "all") => void;
@@ -91,11 +93,13 @@ export function TopBar({
   appearance = { layout: "grid", size: "md" },
   visibleFields = { status: true, meta: true, aspect: true },
   notifications = [],
+  userName = null,
   shortcutsOpen: controlledShortcutsOpen,
   onShortcutsOpenChange,
   onToggleSidebar,
   onSelectProject,
   onCreateProject,
+  onEditDisplayName,
   onSignOut,
   onSearchChange,
   onStatusFilterChange,
@@ -107,6 +111,13 @@ export function TopBar({
   searchInputRef,
 }: TopBarProps) {
   const router = useRouter();
+  const userInitials = (userName ?? "")
+    .trim()
+    .split(/\s+/)
+    .map((p) => p[0] ?? "")
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "ME";
   const [localShortcutsOpen, setLocalShortcutsOpen] = useState(false);
   const shortcutsOpen = controlledShortcutsOpen ?? localShortcutsOpen;
   const setShortcutsOpen = onShortcutsOpenChange ?? setLocalShortcutsOpen;
@@ -323,17 +334,33 @@ export function TopBar({
               <button
                 type="button"
                 aria-label="Account menu"
-                className="ml-1 flex h-8 w-8 items-center justify-center rounded-full border border-border-strong bg-surface font-mono text-[11px] font-semibold text-text-primary transition-colors hover:bg-surface-hover"
+                title={userName ?? "Account"}
+                className="ml-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface font-mono text-[11px] font-semibold text-text-primary transition-colors hover:bg-surface-hover"
               >
-                AM
+                {userInitials}
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content
                 align="end"
                 sideOffset={6}
-                className="animate-menu-in z-50 min-w-[160px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+                className="animate-menu-in z-50 min-w-[180px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
               >
+                {userName ? (
+                  <div className="mb-1 border-b border-border-subtle px-2.5 py-1.5">
+                    <p className="truncate text-xs font-semibold text-text-primary">
+                      {userName}
+                    </p>
+                  </div>
+                ) : null}
+                {onEditDisplayName ? (
+                  <DropdownMenu.Item
+                    onSelect={onEditDisplayName}
+                    className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                  >
+                    Edit Display Name
+                  </DropdownMenu.Item>
+                ) : null}
                 <DropdownMenu.Item
                   onSelect={() => router.push("/login")}
                   className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"

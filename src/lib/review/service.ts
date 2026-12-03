@@ -18,6 +18,7 @@ import {
   comments,
   shareLinkAssets,
   shareLinks,
+  users,
 } from "@/db/schema";
 import {
   AuthorizationError,
@@ -439,11 +440,20 @@ export async function listVersionComments(params: {
     conditions.push(gt(comments.createdAt, params.updatedSince));
   }
 
-  return db
-    .select()
+  const rows = await db
+    .select({
+      comment: comments,
+      authorName: users.name,
+    })
     .from(comments)
+    .leftJoin(users, eq(comments.authorUserId, users.id))
     .where(and(...conditions))
     .orderBy(asc(comments.timecodeMs), asc(comments.createdAt));
+
+  return rows.map((r) => ({
+    ...r.comment,
+    authorName: r.authorName ?? null,
+  }));
 }
 
 export async function createVersionComment(params: {
@@ -526,7 +536,20 @@ export async function createVersionComment(params: {
     })
     .returning();
 
-  return created!;
+  let authorName: string | null = null;
+  if (authorUserId) {
+    const [author] = await db
+      .select({ name: users.name })
+      .from(users)
+      .where(eq(users.id, authorUserId))
+      .limit(1);
+    authorName = author?.name ?? null;
+  }
+
+  return {
+    ...created!,
+    authorName,
+  };
 }
 
 export async function updateComment(params: {

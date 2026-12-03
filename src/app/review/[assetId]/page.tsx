@@ -24,6 +24,7 @@ interface ApiCommentRow {
   assetVersionId: string;
   parentId: string | null;
   authorUserId: string | null;
+  authorName?: string | null;
   guestName: string | null;
   timecodeMs: number | null;
   frameNumber: number | null;
@@ -34,7 +35,7 @@ interface ApiCommentRow {
 }
 
 function mapApiComment(row: ApiCommentRow): MockComment {
-  const authorName = row.guestName ?? "Studio Member";
+  const authorName = row.authorName ?? row.guestName ?? "Studio Member";
   const initials = authorName
     .split(/\s+/)
     .map((p) => p[0] ?? "")

@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { assets, assetVersions, comments } from "@/db/schema";
+import { assets, assetVersions, comments, users } from "@/db/schema";
 import { withWorkspace } from "@/db/scope";
 import { verifyHmacPayload } from "@/lib/security/crypto";
 import { getServerSession } from "@/lib/auth";
@@ -136,16 +136,26 @@ export async function GET(
 
     const activeVersionId = asset.activeVersionId ?? versions[0]?.id ?? null;
     const activeComments = activeVersionId
-      ? await db
-          .select()
-          .from(comments)
-          .where(
-            and(
-              eq(comments.assetVersionId, activeVersionId),
-              eq(comments.workspaceId, workspaceId!)
+      ? (
+          await db
+            .select({
+              comment: comments,
+              authorName: users.name,
+            })
+            .from(comments)
+            .leftJoin(users, eq(comments.authorUserId, users.id))
+            .where(
+              and(
+                eq(comments.assetVersionId, activeVersionId),
+                eq(comments.workspaceId, workspaceId!),
+                isNull(comments.deletedAt)
+              )
             )
-          )
-          .orderBy(asc(comments.createdAt))
+            .orderBy(asc(comments.createdAt))
+        ).map((r) => ({
+          ...r.comment,
+          authorName: r.authorName ?? null,
+        }))
       : [];
 
     return NextResponse.json({

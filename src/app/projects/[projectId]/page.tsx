@@ -128,6 +128,12 @@ export default function ProjectPage() {
     null
   );
   const [teamModalOpen, setTeamModalOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<{
+    id: string;
+    name: string;
+    email: string;
+  } | null>(null);
+  const [editNameOpen, setEditNameOpen] = useState(false);
   const [project, setProject] = useState<MockProject>(
     isLiveUuid
       ? {
@@ -187,6 +193,21 @@ export default function ProjectPage() {
           setWorkspacesList(data.workspaces);
         }
       })
+      .catch(() => {});
+
+    fetch("/api/profile")
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            user?: { id: string; name: string; email: string };
+          } | null
+        ) => {
+          if (!cancelled && data?.user) {
+            setCurrentUser(data.user);
+          }
+        }
+      )
       .catch(() => {});
 
     fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/members`)
@@ -1145,6 +1166,8 @@ export default function ProjectPage() {
         ]}
         activeUploadPct={activeUploadPct}
         activeUploadEta={activeUploadEta}
+        userName={currentUser?.name ?? null}
+        onEditDisplayName={isLiveUuid ? () => setEditNameOpen(true) : undefined}
         onGoHome={() => {
           setShowDeleted(false);
           setShowShareLinks(false);
@@ -1180,6 +1203,7 @@ export default function ProjectPage() {
         appearance={appearance}
         visibleFields={visibleFields}
         notifications={notifications}
+        userName={currentUser?.name ?? null}
         shortcutsOpen={shortcutsOpen}
         onShortcutsOpenChange={setShortcutsOpen}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
@@ -1194,6 +1218,7 @@ export default function ProjectPage() {
           }
         }}
         onCreateProject={() => void handleCreateProject()}
+        onEditDisplayName={isLiveUuid ? () => setEditNameOpen(true) : undefined}
         onSignOut={() => void handleSignOut()}
         onSearchChange={setSearchQuery}
         onStatusFilterChange={setStatusFilter}
@@ -1480,6 +1505,37 @@ export default function ProjectPage() {
         placeholder="e.g. Q4 Brand Campaign"
         confirmLabel="Create Project"
         onConfirm={(name) => void handleConfirmCreateProject(name)}
+      />
+
+      <PromptDialog
+        open={editNameOpen}
+        onOpenChange={setEditNameOpen}
+        title="Edit Display Name"
+        description="This name appears on all your comments, replies, and workspace team lists."
+        placeholder="e.g. Alex Rivera"
+        initialValue={currentUser?.name ?? ""}
+        confirmLabel="Save Name"
+        onConfirm={async (nextName) => {
+          const trimmed = nextName.trim();
+          if (!trimmed || trimmed.includes("@") || trimmed.length < 2) return;
+          const res = await fetch("/api/profile", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: trimmed }),
+          });
+          if (!res.ok) return;
+          const data = (await res.json()) as {
+            user?: { id: string; name: string; email: string };
+          };
+          if (data.user) {
+            setCurrentUser(data.user);
+            setTeamMembers((prev) =>
+              prev.map((m) =>
+                m.userId === data.user!.id ? { ...m, name: data.user!.name } : m
+              )
+            );
+          }
+        }}
       />
 
       <PromptDialog

@@ -36,25 +36,36 @@ export interface RailUploadEntry {
 interface GlobalIconRailProps {
   notifications?: ActivityNotification[];
   uploadedItems?: RailUploadEntry[];
+  userName?: string | null;
   activeUploadPct?: number | null;
   activeUploadEta?: string | null;
   onGoHome: () => void;
   onFocusSearch: () => void;
   onUploadClip: () => void;
   onOpenShortcuts: () => void;
+  onEditDisplayName?: () => void;
   onSignOut?: () => void;
 }
 
 export function GlobalIconRail({
   uploadedItems = [],
+  userName = null,
   activeUploadPct = null,
   activeUploadEta = null,
   onFocusSearch,
   onOpenShortcuts,
+  onEditDisplayName,
   onSignOut,
 }: GlobalIconRailProps) {
   const router = useRouter();
   const isUploading = activeUploadPct !== null;
+  const userInitials = (userName ?? "")
+    .trim()
+    .split(/\s+/)
+    .map((p) => p[0] ?? "")
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "ME";
   return (
     <aside
       aria-label="Global navigation rail"
@@ -233,10 +244,10 @@ export function GlobalIconRail({
             <button
               type="button"
               aria-label="Rail account menu"
-              title="Account"
-              className="brand-gradient-tile flex h-8 w-8 items-center justify-center rounded-lg text-xs font-bold text-cta-ink transition-transform hover:scale-105"
+              title={userName ?? "Account"}
+              className="brand-gradient-tile flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-xs font-bold text-cta-ink transition-transform hover:scale-105"
             >
-              AM
+              {userInitials}
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -244,8 +255,23 @@ export function GlobalIconRail({
               side="right"
               align="end"
               sideOffset={10}
-              className="animate-menu-in z-50 min-w-[164px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
+              className="animate-menu-in z-50 min-w-[180px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
             >
+              {userName ? (
+                <div className="mb-1 border-b border-border-subtle px-2.5 py-1.5">
+                  <p className="truncate text-xs font-semibold text-text-primary">
+                    {userName}
+                  </p>
+                </div>
+              ) : null}
+              {onEditDisplayName ? (
+                <DropdownMenu.Item
+                  onSelect={onEditDisplayName}
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                >
+                  Edit Display Name
+                </DropdownMenu.Item>
+              ) : null}
               <DropdownMenu.Item
                 onSelect={() => router.push("/login")}
                 className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"

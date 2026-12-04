@@ -187,7 +187,7 @@ export async function getPublicShareView(params: {
   if (requiresPassword) {
     return {
       shareLinkId: link.id,
-      projectName: project?.name ?? "Shared Project",
+      projectName: "Shared Review",
       requiresPassword: true,
       allowComments: link.allowComments,
       allowDownloads: link.allowDownloads,
@@ -230,11 +230,20 @@ export async function getPublicShareView(params: {
 
   return {
     shareLinkId: link.id,
-    projectName: project?.name ?? "Shared Project",
+    // Never disclose internal workspace/project/folder names on public guest links
+    projectName: "Shared Review",
     requiresPassword: false,
     allowComments: link.allowComments,
     allowDownloads: link.allowDownloads,
-    assets: scopedAssets,
+    assets: scopedAssets.map((a) => ({
+      id: a.id,
+      projectId: "",
+      folderId: null,
+      title: a.title,
+      reviewStatus: a.reviewStatus,
+      activeVersionId: a.activeVersionId,
+      createdAt: a.createdAt,
+    })),
   };
 }
 

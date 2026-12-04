@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, Copy, Link2, Lock, X } from "lucide-react";
 
@@ -10,6 +10,7 @@ interface ShareModalProps {
   projectName: string;
   workspaceId?: string | null;
   projectId?: string | null;
+  assetIds?: string[] | null;
   onCreated?: (summary: {
     id: string;
     shareUrl: string;
@@ -26,17 +27,27 @@ export function ShareModal({
   projectName,
   workspaceId,
   projectId,
+  assetIds = null,
   onCreated,
 }: ShareModalProps) {
-  const [requirePassword, setRequirePassword] = useState(true);
+  const [requirePassword, setRequirePassword] = useState(false);
   const [password, setPassword] = useState("");
-  const [allowComments, setAllowComments] = useState(true);
+  const [allowComments, setAllowComments] = useState(false);
   const [allowDownloads, setAllowDownloads] = useState(false);
   const [expiryPreset, setExpiryPreset] = useState<"never" | "24h" | "7d" | "30d">("7d");
   const [copied, setCopied] = useState(false);
   const [creating, setCreating] = useState(false);
   const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const assetScopeKey = assetIds && assetIds.length > 0 ? assetIds.join(",") : "";
+  useEffect(() => {
+    if (open) {
+      setGeneratedUrl(null);
+      setErrorMsg(null);
+      setCopied(false);
+    }
+  }, [open, assetScopeKey]);
 
   const isLiveMode = Boolean(workspaceId && projectId);
   const shareUrl =
@@ -69,12 +80,14 @@ export function ShareModal({
     setCreating(true);
     setErrorMsg(null);
     try {
+      const isAssetScoped = Boolean(assetIds && assetIds.length > 0);
       const res = await fetch(`/api/projects/${projectId}/share-links`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           workspaceId,
-          scopeType: "project",
+          scopeType: isAssetScoped ? "assets" : "project",
+          assetIds: isAssetScoped ? assetIds : undefined,
           password: requirePassword ? password : null,
           allowComments,
           allowDownloads,

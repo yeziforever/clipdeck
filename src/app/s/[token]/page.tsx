@@ -37,8 +37,9 @@ export default function GuestSharePage() {
   const [guestName, setGuestName] = useState<string | null>(null);
   const [loading, setLoading] = useState(!isDemo);
   const [error, setError] = useState<string | null>(null);
-  const [projectName, setProjectName] = useState(MOCK_PROJECT.name);
+  const [projectName, setProjectName] = useState("Shared Review");
   const [requiresPassword, setRequiresPassword] = useState(true);
+  const [allowComments, setAllowComments] = useState(false);
   const [allowDownloads, setAllowDownloads] = useState(false);
 
   const [sharedAssets, setSharedAssets] = useState<MockAsset[]>(
@@ -66,6 +67,7 @@ export default function GuestSharePage() {
       const data = (await res.json()) as {
         projectName: string;
         requiresPassword: boolean;
+        allowComments?: boolean;
         allowDownloads: boolean;
         assets: Array<{
           id: string;
@@ -80,6 +82,7 @@ export default function GuestSharePage() {
 
       setProjectName(data.projectName);
       setRequiresPassword(data.requiresPassword);
+      setAllowComments(Boolean(data.allowComments));
       setAllowDownloads(data.allowDownloads);
 
       if (!data.requiresPassword) {
@@ -374,9 +377,10 @@ export default function GuestSharePage() {
           <ReviewPlayer
             key={selectedAsset.id}
             asset={selectedAsset}
-            initialComments={initialComments}
+            initialComments={allowComments ? initialComments : []}
             guestMode
-            guestName={guestName ?? "Guest Reviewer"}
+            guestName={guestName ?? "Guest"}
+            allowComments={allowComments}
             onPersistComment={
               isDemo
                 ? undefined

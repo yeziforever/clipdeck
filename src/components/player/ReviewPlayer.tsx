@@ -67,6 +67,7 @@ interface ReviewPlayerProps {
   initialComments: MockComment[];
   guestMode?: boolean;
   guestName?: string;
+  allowComments?: boolean;
   backHref?: string;
   onOpenShareModal?: () => void;
   onStatusChange?: (next: ReviewStatus) => Promise<void> | void;
@@ -89,6 +90,7 @@ export function ReviewPlayer({
   initialComments,
   guestMode = false,
   guestName,
+  allowComments = true,
   backHref,
   onOpenShareModal,
   onStatusChange,
@@ -106,7 +108,8 @@ export function ReviewPlayer({
   );
   const [comments, setComments] = useState<MockComment[]>(initialComments);
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const showCommentsUi = !guestMode || allowComments;
+  const [sidebarOpen, setSidebarOpen] = useState(showCommentsUi);
 
   // In demo mode (no DB persistence callback), hydrate & sync comments with localStorage so reloads keep timeline pins
   useEffect(() => {
@@ -976,7 +979,7 @@ export function ReviewPlayer({
               dropFrame={version.dropFrame}
               isVfr={version.isVfr}
               displayMode={displayMode}
-              showPins={showPins}
+              showPins={showPins && showCommentsUi}
               loopInSec={loopInSec}
               loopOutSec={loopOutSec}
               waveformPeaks={waveformPeaks}
@@ -1398,7 +1401,8 @@ export function ReviewPlayer({
           </div>
         </section>
 
-        {/* Right: Smoothly Docking Comments & Fields Sidebar */}
+        {/* Right: Smoothly Docking Comments & Fields Sidebar (hidden on view-only guest links) */}
+        {showCommentsUi ? (
         <div
           aria-hidden={!sidebarOpen}
           className={`shrink-0 overflow-hidden transition-[width,opacity,transform] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] ${
@@ -1438,6 +1442,7 @@ export function ReviewPlayer({
             onClearDraftShapes={() => setDraftShapes([])}
           />
         </div>
+        ) : null}
       </div>
       </div>
     </div>

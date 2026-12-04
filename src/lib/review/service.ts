@@ -418,6 +418,11 @@ export async function listVersionComments(params: {
 
   if (!version) throw new ReviewNotFoundError("Asset version not found");
 
+  const conditions = [
+    eq(comments.assetVersionId, version.id),
+    isNull(comments.deletedAt),
+  ];
+
   if (params.actor.kind === "user") {
     if (version.workspaceId !== params.actor.workspaceId) {
       throw new AuthorizationError(403, "Forbidden");
@@ -429,13 +434,19 @@ export async function listVersionComments(params: {
       db,
     });
   } else {
-    await assertGuestCanAccessAsset(params.actor.shareLinkId, version.assetId, db);
+    const { link } = await assertGuestCanAccessAsset(
+      params.actor.shareLinkId,
+      version.assetId,
+      db
+    );
+    // Guests never see internal team comments: if comments are disabled on this
+    // link return empty; otherwise scope strictly to comments made on this share link.
+    if (!link.allowComments) {
+      return [];
+    }
+    conditions.push(eq(comments.shareLinkId, link.id));
   }
 
-  const conditions = [
-    eq(comments.assetVersionId, version.id),
-    isNull(comments.deletedAt),
-  ];
   if (params.updatedSince) {
     conditions.push(gt(comments.createdAt, params.updatedSince));
   }

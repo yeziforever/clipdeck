@@ -279,6 +279,10 @@ export default function ProjectPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deletingIds, setDeletingIds] = useState<Set<string>>(new Set());
   const [shareOpen, setShareOpen] = useState(false);
+  const [shareTarget, setShareTarget] = useState<{
+    assetIds: string[];
+    label: string;
+  } | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
@@ -1227,7 +1231,10 @@ export default function ProjectPage() {
           setVersionTargetAsset(null);
           fileInputRef.current?.click();
         }}
-        onOpenShareModal={() => setShareOpen(true)}
+        onOpenShareModal={() => {
+          setShareTarget(null);
+          setShareOpen(true);
+        }}
         searchInputRef={searchInputRef}
       />
 
@@ -1323,7 +1330,10 @@ export default function ProjectPage() {
             setShowDeleted(false);
             setShowShareLinks(true);
           }}
-          onOpenShareModal={() => setShareOpen(true)}
+          onOpenShareModal={() => {
+          setShareTarget(null);
+          setShareOpen(true);
+        }}
           onCreateFolder={() => setNewFolderOpen(true)}
         />
 
@@ -1386,13 +1396,30 @@ export default function ProjectPage() {
             onBulkStatusChange={(ids, next) =>
               void handleBulkStatusChange(ids, next)
             }
-            onBulkShare={() => setShareOpen(true)}
+            onBulkShare={(ids) => {
+              setShareTarget(
+                ids.length > 0
+                  ? {
+                      assetIds: ids,
+                      label:
+                        ids.length === 1
+                          ? assets.find((a) => a.id === ids[0])?.title ??
+                            "Selected Clip"
+                          : `${ids.length} Selected Clips`,
+                    }
+                  : null
+              );
+              setShareOpen(true);
+            }}
             onBulkDelete={(ids) => void handleBulkDeleteAssets(ids)}
             onBulkPermanentDelete={(ids) =>
               void handleBulkPermanentDeleteAssets(ids)
             }
             onBulkRestore={(ids) => void handleBulkRestoreAssets(ids)}
-            onCreateShareLink={() => setShareOpen(true)}
+            onCreateShareLink={(asset) => {
+              setShareTarget({ assetIds: [asset.id], label: asset.title });
+              setShareOpen(true);
+            }}
             onDownloadAsset={(a) => void handleDownloadAsset(a)}
             onDuplicateAsset={handleDuplicateAsset}
             onRenameAsset={(a) => void handleRenameAsset(a)}
@@ -1466,7 +1493,10 @@ export default function ProjectPage() {
             : "/"
         }
         onClose={() => setCardContextMenu(null)}
-        onCreateShareLink={() => setShareOpen(true)}
+        onCreateShareLink={(asset) => {
+          setShareTarget({ assetIds: [asset.id], label: asset.title });
+          setShareOpen(true);
+        }}
         onDownload={(a) => void handleDownloadAsset(a)}
         onUploadNewVersion={(a) => {
           setVersionTargetAsset(a);
@@ -1636,16 +1666,22 @@ export default function ProjectPage() {
 
       <ShareModal
         open={shareOpen}
-        onOpenChange={setShareOpen}
-        projectName={project.name}
+        onOpenChange={(open) => {
+          setShareOpen(open);
+          if (!open) setShareTarget(null);
+        }}
+        projectName={shareTarget?.label ?? project.name}
         workspaceId={isLiveUuid ? workspaceId : null}
         projectId={isLiveUuid ? projectId : null}
+        assetIds={shareTarget?.assetIds ?? null}
         onCreated={(created) => {
           setShareLinksList((prev) => [
             {
               id: created.id,
-              label: `${project.name} Review`,
-              scopeType: "project",
+              label: shareTarget
+                ? shareTarget.label
+                : `${project.name} Review`,
+              scopeType: shareTarget ? "assets" : "project",
               hasPassword: created.hasPassword,
               allowComments: created.allowComments,
               allowDownloads: created.allowDownloads,

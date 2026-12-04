@@ -292,6 +292,7 @@ export default function ReviewAssetPage() {
         projectName={asset.title}
         workspaceId={isLiveUuid ? workspaceId : null}
         projectId={isLiveUuid ? asset.projectId : null}
+        assetIds={isLiveUuid ? [asset.id] : null}
       />
     </div>
   );

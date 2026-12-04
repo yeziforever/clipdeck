@@ -641,7 +641,8 @@ export function ReviewPlayer({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-      {/* Sleek Top Player Header */}
+      {/* Sleek Top Player Header (hidden on view-only guest share links) */}
+      {!guestMode || allowComments ? (
       <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-sidebar px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {!guestMode ? (
@@ -719,6 +720,7 @@ export function ReviewPlayer({
             </button>
           ) : null}
 
+          {showCommentsUi ? (
           <button
             type="button"
             onClick={() => setSidebarOpen((prev) => !prev)}
@@ -732,8 +734,10 @@ export function ReviewPlayer({
               <PanelRightOpen className="h-4 w-4" />
             )}
           </button>
+          ) : null}
         </div>
       </header>
+      ) : null}
 
       {/* Main Split: Video Theatre + Comments/Fields Sidebar */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
@@ -1103,97 +1107,101 @@ export function ReviewPlayer({
                 </button>
               </div>
 
-              {/* Right: Annotate, In/Out, Waveform, Fullscreen */}
+              {/* Right: Editor controls (hidden on view-only guest links) + Settings */}
               <div className="flex items-center justify-end gap-1">
-                <button
-                  type="button"
-                  onClick={handleToggleAnnotate}
-                  title="Draw annotation"
-                  aria-label="Toggle drawing tools"
-                  aria-pressed={showAnnotateBar || tool !== "select"}
-                  className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
-                    showAnnotateBar || tool !== "select"
-                      ? "bg-accent-soft text-accent"
-                      : "text-text-secondary hover:bg-surface hover:text-text-primary"
-                  }`}
-                >
-                  <PenTool className="h-3.5 w-3.5" />
-                </button>
-
-                <div className="hidden items-center gap-0.5 rounded-md bg-surface/60 p-0.5 font-mono text-[10px] sm:flex">
-                  <button
-                    type="button"
-                    onClick={handleSetLoopIn}
-                    title="Set Loop In (I)"
-                    aria-label="Set loop in point"
-                    className={`rounded px-1.5 py-0.5 transition-colors ${
-                      loopInSec !== null
-                        ? "bg-accent-soft text-accent"
-                        : "text-text-secondary hover:text-text-primary"
-                    }`}
-                  >
-                    In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSetLoopOut}
-                    title="Set Loop Out (O)"
-                    aria-label="Set loop out point"
-                    className={`rounded px-1.5 py-0.5 transition-colors ${
-                      loopOutSec !== null
-                        ? "bg-accent-soft text-accent"
-                        : "text-text-secondary hover:text-text-primary"
-                    }`}
-                  >
-                    Out
-                  </button>
-                  {loopInSec !== null || loopOutSec !== null ? (
+                {showCommentsUi ? (
+                  <>
                     <button
                       type="button"
-                      onClick={() => {
-                        setLoopInSec(null);
-                        setLoopOutSec(null);
-                        setIsLooping(false);
-                      }}
-                      title="Clear Loop Range"
-                      aria-label="Clear loop range"
-                      className="rounded p-0.5 text-text-muted hover:text-text-primary"
+                      onClick={handleToggleAnnotate}
+                      title="Draw annotation"
+                      aria-label="Toggle drawing tools"
+                      aria-pressed={showAnnotateBar || tool !== "select"}
+                      className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                        showAnnotateBar || tool !== "select"
+                          ? "bg-accent-soft text-accent"
+                          : "text-text-secondary hover:bg-surface hover:text-text-primary"
+                      }`}
                     >
-                      <X className="h-3 w-3" />
+                      <PenTool className="h-3.5 w-3.5" />
                     </button>
-                  ) : null}
-                </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowWaveform((prev) => !prev)}
-                  title="Toggle audio waveform"
-                  aria-label="Toggle audio waveform"
-                  aria-pressed={showWaveform}
-                  className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
-                    showWaveform
-                      ? "bg-accent-soft text-accent"
-                      : "text-text-secondary hover:bg-surface hover:text-text-primary"
-                  }`}
-                >
-                  <AudioWaveform className="h-4 w-4" />
-                </button>
+                    <div className="hidden items-center gap-0.5 rounded-md bg-surface/60 p-0.5 font-mono text-[10px] sm:flex">
+                      <button
+                        type="button"
+                        onClick={handleSetLoopIn}
+                        title="Set Loop In (I)"
+                        aria-label="Set loop in point"
+                        className={`rounded px-1.5 py-0.5 transition-colors ${
+                          loopInSec !== null
+                            ? "bg-accent-soft text-accent"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        In
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSetLoopOut}
+                        title="Set Loop Out (O)"
+                        aria-label="Set loop out point"
+                        className={`rounded px-1.5 py-0.5 transition-colors ${
+                          loopOutSec !== null
+                            ? "bg-accent-soft text-accent"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        Out
+                      </button>
+                      {loopInSec !== null || loopOutSec !== null ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLoopInSec(null);
+                            setLoopOutSec(null);
+                            setIsLooping(false);
+                          }}
+                          title="Clear Loop Range"
+                          aria-label="Clear loop range"
+                          className="rounded p-0.5 text-text-muted hover:text-text-primary"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      ) : null}
+                    </div>
 
-                {/* Comment Pins Visibility Toggle (Frame.io MapPin) */}
-                <button
-                  type="button"
-                  onClick={() => setShowPins((prev) => !prev)}
-                  title={showPins ? "Hide timeline comment pins" : "Show timeline comment pins"}
-                  aria-label="Toggle timeline comment pins"
-                  aria-pressed={showPins}
-                  className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
-                    showPins
-                      ? "text-text-primary hover:bg-surface"
-                      : "text-text-muted hover:bg-surface hover:text-text-primary"
-                  }`}
-                >
-                  <MapPin className="h-4 w-4" />
-                </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowWaveform((prev) => !prev)}
+                      title="Toggle audio waveform"
+                      aria-label="Toggle audio waveform"
+                      aria-pressed={showWaveform}
+                      className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                        showWaveform
+                          ? "bg-accent-soft text-accent"
+                          : "text-text-secondary hover:bg-surface hover:text-text-primary"
+                      }`}
+                    >
+                      <AudioWaveform className="h-4 w-4" />
+                    </button>
+
+                    {/* Comment Pins Visibility Toggle (Frame.io MapPin) */}
+                    <button
+                      type="button"
+                      onClick={() => setShowPins((prev) => !prev)}
+                      title={showPins ? "Hide timeline comment pins" : "Show timeline comment pins"}
+                      aria-label="Toggle timeline comment pins"
+                      aria-pressed={showPins}
+                      className={`flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
+                        showPins
+                          ? "text-text-primary hover:bg-surface"
+                          : "text-text-muted hover:bg-surface hover:text-text-primary"
+                      }`}
+                    >
+                      <MapPin className="h-4 w-4" />
+                    </button>
+                  </>
+                ) : null}
 
                 {/* Player Settings Gear with HD Badge (Quality, Guides, Zoom, Set Frame as Thumb, Download Still) */}
                 <DropdownMenu.Root>
@@ -1217,7 +1225,7 @@ export function ReviewPlayer({
                       sideOffset={8}
                       className="animate-menu-in z-50 min-w-[228px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl"
                     >
-                      {/* Selectable Quality Submenu */}
+                      {/* Honest Quality Submenu — only lists streams that actually exist */}
                       <DropdownMenu.Sub>
                         <DropdownMenu.SubTrigger className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs text-text-primary outline-none hover:bg-surface-hover focus:bg-surface-hover">
                           <span className="flex items-center gap-2">
@@ -1225,57 +1233,63 @@ export function ReviewPlayer({
                             Quality
                           </span>
                           <span className="text-[11px] font-semibold text-text-secondary">
-                            {qualityMode === "auto"
-                              ? `Auto (${qualityLabel})`
-                              : qualityMode === "original"
-                                ? qualityLabel
-                                : qualityMode}
+                            {qualityMode === "original" || !version.proxyUrl
+                              ? qualityLabel
+                              : "720p Proxy"}
                           </span>
                         </DropdownMenu.SubTrigger>
                         <DropdownMenu.Portal>
-                          <DropdownMenu.SubContent className="animate-menu-in z-50 min-w-[168px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl">
-                            {(
-                              [
-                                {
-                                  id: "auto",
-                                  label: version.proxyUrl
-                                    ? "Auto (720p Fast Proxy)"
-                                    : `Auto (${qualityLabel})`,
-                                },
-                                { id: "original", label: `Original (${qualityLabel})` },
-                                {
-                                  id: "720p",
-                                  label: version.proxyUrl
-                                    ? "720p Fast Proxy"
-                                    : "720p HD",
-                                },
-                                { id: "540p", label: "540p Data Saver" },
-                              ] as const
-                            ).map((q) => (
-                              <DropdownMenu.Item
-                                key={q.id}
-                                onSelect={() => {
-                                  const nextSrc =
-                                    q.id === "original"
-                                      ? version.videoUrl
-                                      : version.proxyUrl || version.videoUrl;
-                                  if (nextSrc !== activeVideoSrc && videoRef.current) {
-                                    pendingRestoreRef.current = {
-                                      time: videoRef.current.currentTime || 0,
-                                      playing: !videoRef.current.paused,
-                                    };
-                                  }
-                                  setQualityMode(q.id);
-                                  showToast(`Quality set to ${q.label}`);
-                                }}
-                                className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
-                              >
-                                <span>{q.label}</span>
-                                {qualityMode === q.id ? (
-                                  <Check className="h-3.5 w-3.5 text-accent" />
-                                ) : null}
-                              </DropdownMenu.Item>
-                            ))}
+                          <DropdownMenu.SubContent className="animate-menu-in z-50 min-w-[180px] rounded-xl border border-border-strong bg-surface p-1.5 shadow-2xl">
+                            {(version.proxyUrl
+                              ? ([
+                                  { id: "auto", label: "720p Fast Proxy" },
+                                  {
+                                    id: "original",
+                                    label: `Original (${qualityLabel})`,
+                                  },
+                                ] as const)
+                              : ([
+                                  {
+                                    id: "original",
+                                    label: `Original (${qualityLabel})`,
+                                  },
+                                ] as const)
+                            ).map((q) => {
+                              const isSelected = version.proxyUrl
+                                ? (q.id === "original" &&
+                                    qualityMode === "original") ||
+                                  (q.id === "auto" &&
+                                    qualityMode !== "original")
+                                : true;
+                              return (
+                                <DropdownMenu.Item
+                                  key={q.id}
+                                  onSelect={() => {
+                                    const nextSrc =
+                                      q.id === "original"
+                                        ? version.videoUrl
+                                        : version.proxyUrl || version.videoUrl;
+                                    if (
+                                      nextSrc !== activeVideoSrc &&
+                                      videoRef.current
+                                    ) {
+                                      pendingRestoreRef.current = {
+                                        time: videoRef.current.currentTime || 0,
+                                        playing: !videoRef.current.paused,
+                                      };
+                                    }
+                                    setQualityMode(q.id);
+                                    showToast(`Quality set to ${q.label}`);
+                                  }}
+                                  className="flex cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-text-primary outline-none hover:bg-surface-hover"
+                                >
+                                  <span>{q.label}</span>
+                                  {isSelected ? (
+                                    <Check className="h-3.5 w-3.5 text-accent" />
+                                  ) : null}
+                                </DropdownMenu.Item>
+                              );
+                            })}
                           </DropdownMenu.SubContent>
                         </DropdownMenu.Portal>
                       </DropdownMenu.Sub>
@@ -1382,20 +1396,22 @@ export function ReviewPlayer({
                   </DropdownMenu.Portal>
                 </DropdownMenu.Root>
 
-                <button
-                  type="button"
-                  onClick={handleToggleFullscreen}
-                  aria-label={
-                    isPseudoFullscreen ? "Exit fullscreen" : "Enter fullscreen"
-                  }
-                  className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
-                >
-                  {isPseudoFullscreen ? (
-                    <Minimize2 className="h-4 w-4" />
-                  ) : (
-                    <Maximize2 className="h-4 w-4" />
-                  )}
-                </button>
+                {!guestMode ? (
+                  <button
+                    type="button"
+                    onClick={handleToggleFullscreen}
+                    aria-label={
+                      isPseudoFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+                    }
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface hover:text-text-primary"
+                  >
+                    {isPseudoFullscreen ? (
+                      <Minimize2 className="h-4 w-4" />
+                    ) : (
+                      <Maximize2 className="h-4 w-4" />
+                    )}
+                  </button>
+                ) : null}
               </div>
             </div>
           </div>

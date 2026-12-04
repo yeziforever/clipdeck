@@ -177,12 +177,6 @@ export async function getPublicShareView(params: {
   const db = params.db ?? getDb();
   const link = await resolveActiveShareLink(params.rawToken, db);
 
-  const [project] = await db
-    .select({ id: projects.id, name: projects.name })
-    .from(projects)
-    .where(eq(projects.id, link.projectId))
-    .limit(1);
-
   const requiresPassword = link.passwordHash !== null && !params.hasValidSession;
   if (requiresPassword) {
     return {
